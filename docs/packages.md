@@ -1,14 +1,19 @@
 # Pakete: Übersicht, Versionen, Bau, Installation, Rückbau
 
-> **Stand 2026-11-25, Projektversion 0.5.0 (Release `v0.5.0` in
-> Vorbereitung):** Pakete `ff802-cc` 0.5.0, `ff802-cc-auto` 0.2.1 und
-> `ff802-ucm-profile` 0.3.1. `ff802-cc-auto` 0.2.1 ersetzt den nicht
+> **Stand 2026-12-03:** veröffentlicht ist Release **v0.5.0** (Tag
+> `v0.5.0`, Commit `4edaf73`) mit `ff802-cc` 0.5.0, `ff802-cc-auto` 0.2.1
+> und `ff802-ucm-profile` 0.3.1. In Entwicklung (nicht veröffentlicht):
+> `ff802-ucm-profile` **0.4.0~dev1** mit den Front-Eingängen 9–12 als vier
+> Mono-Quellen statt „Analog Input 1/2“
+> ([audio_inputs.md](audio_inputs.md)); Hardwaretest am Host ausstehend.
+>
+> Zum Release v0.5.0: `ff802-cc-auto` 0.2.1 ersetzt den nicht
 > veröffentlichten ersten Release-Kandidaten 0.2.0 (Mixer v3), der am
 > Gerät eine verbliebene Querverbindung zeigte; 0.2.1 enthält Mixer v4
 > (vollständige 12×12-Playback-Matrix, [mixer_v4.md](mixer_v4.md)), am
 > Gerät getestet als `0.2.1~dev1` (2026-11-25).
 
-## Release v0.5.0
+## Release v0.5.0 (2026-11-25)
 
 | Paket | Version | gegenüber v0.4.1 |
 |---|---|---|
@@ -50,11 +55,19 @@ am Gerät getestete Stand mit Mixer v3, aus dem 0.2.0 hervorging. 0.2.0 war
 der erste Release-Kandidat (Mixer v3, nicht veröffentlicht); 0.2.1~dev1
 ist der am Gerät getestete Stand mit Mixer v4, aus dem 0.2.1 hervorgeht.
 
+### Nicht veröffentlichter Stand von `ff802-ucm-profile`: 0.4.0~dev1
+
+Front-Eingänge 9–12 als vier Mono-Quellen statt „Analog Input 1/2“,
+Ausgänge unverändert ([audio_inputs.md](audio_inputs.md)). Zum
+Hardwaretest gebaut; Rückweg: `ff802-ucm-profile_0.3.1_all.deb` aus dem
+Release v0.5.0 mit `sudo apt install --allow-downgrades`, danach das
+Fireface einmal aus- und wieder einstecken.
+
 ## Die drei Pakete
 
 | Paket | Version | Inhalt | hängt ab von |
 |---|---|---|---|
-| `ff802-ucm-profile` | 0.3.1 | UCM-Profil (sechs Stereo-Ausgänge, ein Eingang), `ff802-ucm-bind`, udev-Regel für die Bindung an jedem Port | `alsa-ucm-conf`, `libasound2t64` |
+| `ff802-ucm-profile` | 0.3.1 (0.4.0~dev1 im Test) | UCM-Profil (sechs Stereo-Ausgänge; bis 0.3.1 ein Stereo-Eingang, ab 0.4.0 die vier Mono-Eingänge 9–12), `ff802-ucm-bind`, udev-Regel für die Bindung an jedem Port | `alsa-ucm-conf`, `libasound2t64` |
 | `ff802-cc-auto` | 0.2.1 | **automatische** Umschaltung proprietär → CC beim Anschließen mit Port-Reset (T4), optionale Mixer-Initialisierung, `ff802-mixer-init` | `libc6`, `libusb-1.0-0`, `libasound2t64`, `systemd`, `udev` |
 | `ff802-cc` | 0.5.0 | **manuelle** Umschaltung: `ff802-cc enable` (mit USB-Hub-Port-Reset) und `ff802-cc disable`, dazu `ff802-detect` | `libc6`, `libusb-1.0-0` |
 
@@ -95,7 +108,7 @@ frisch aus einem sauberen Checkout konfiguriert.
 
 ```sh
 cmake -S . -B build && cmake --build build
-cmake --build build --target deb       # build/deb/ff802-ucm-profile_0.3.1_all.deb
+cmake --build build --target deb       # build/deb/ff802-ucm-profile_0.4.0~dev1_all.deb
 cmake --build build --target deb-auto  # build/deb/ff802-cc-auto_0.2.1_amd64.deb
 cmake --build build --target deb-cc    # build/deb/ff802-cc_0.5.0_amd64.deb
 ctest --test-dir build                 # u. a. deb_package, deb_auto_package, deb_cc_package

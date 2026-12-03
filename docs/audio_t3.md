@@ -202,13 +202,13 @@ Was die Schritte prüfen:
 - **install:** Das Paket enthält nur die erwarteten Dateien. Hinweise zur
   Lautstärkesicherheit, Bestätigung durch Eintippen, `sudo apt-get install`,
   `ff802-ucm-bind status`.
-- **check:** sechs Split-Sinks und eine Quelle mit Beschreibung und
+- **check:** sechs Split-Sinks und (ab 0.4.0) vier Quellen mit Beschreibung und
   Split-Position; SAFETY für jede aktuelle Lautstärke und für die
   gespeicherten Fireface-Routen; Standardgerät; andere Geräte vorhanden
   (Lautstärkeänderungen werden angezeigt); Vergleich mit der Referenz.
 - **verify (Normalbetrieb):** dieselben technischen Prüfungen wie `check`
   (Paket installiert, Fireface im CC-Modus, genau sechs Split-Sinks und
-  eine Quelle mit Beschreibung und Split-Position, Vergleich mit der
+  vier Quellen (bis 0.3.1: eine) mit Beschreibung und Split-Position, Vergleich mit der
   Referenz, falls vorhanden). Lautstärken und Standardausgang sind die Wahl
   des Nutzers: Sie werden angezeigt, das Standardgerät muss nur existieren.
   Kein 40-%-Limit, kein `precheck` nötig, legt keine Referenz an.

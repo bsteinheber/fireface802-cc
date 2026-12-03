@@ -2,28 +2,44 @@ ff802-ucm-profile
 =================
 
 ALSA UCM profile for the original RME Fireface 802 in class compliant mode:
-six stereo outputs and one stereo input as separate PipeWire devices.
+six stereo outputs and four mono inputs as separate PipeWire devices.
 
 Status: the profile is evaluated correctly by alsa-lib with the real card
-(host test T1). Analog outputs 1 and 2 are physically confirmed; the other
-outputs are not yet verified (hardware test T2). Do not rely on the other
-output names before T2.
+(host test T1). The channel measurement (hardware test T2) confirmed
+Analog outputs 1 and 2 and Line In 1; the other outputs were not
+confirmed by it. Independently, Analog 3/4 and Headphones 9/10 and 11/12
+were heard with real playback through PipeWire (T3). Analog 5/6 and 7/8
+are not demonstrated. The front inputs 9, 10, 11 and 12 are measured on
+capture channels 8, 9, 10 and 11 (each input alone, 2026-12-03).
+Whether a channel is audible at a socket also depends on the routing
+(faders) in the internal mixer of the unit, which this package does not
+set.
+
+Inputs: the HiFi profile offers only the four front microphone /
+instrument inputs, each as a mono source; Analog Input 9 is preferred
+within the Fireface. Gain, Hi-Z/instrument and phantom power are set on
+the unit; this package does not touch them. The line inputs 1 to 8,
+AES/EBU and ADAT are available in the "Pro Audio" profile of the card
+(all 22 channels, without the named outputs). Up to version 0.3.1 the
+profile offered "Analog Input 1/2" instead.
 
 PipeWire / WirePlumber
 ----------------------
 
 No PipeWire or WirePlumber configuration is installed or needed.
 WirePlumber 0.5 handles UCM SplitPCM itself: one hidden 22 channel node
-for the hardware and one sink per output (a loopback), so all six outputs
-can be used at the same time and chosen per application in Plasma:
+for the hardware and one sink per output and one source per input (each a
+loopback), so all six outputs and four inputs can be used at the same
+time and chosen per application in Plasma:
 
   Fireface 802 (<serial>) Analog Output 1/2 ... 7/8
   Fireface 802 (<serial>) Headphones Output 9/10, 11/12
-  Fireface 802 (<serial>) Analog Input 1/2           (source)
+  Fireface 802 (<serial>) Analog Input 9, 10, 11, 12  (sources, mono)
 
-Within the Fireface, Headphones Output 9/10 has the highest priority. The
-system default is chosen by the user (wpctl set-default, Plasma); it is
-stored by WirePlumber and survives restart and reconnect.
+Within the Fireface, Headphones Output 9/10 and Analog Input 9 have the
+highest priority. The system default is chosen by the user (wpctl
+set-default, Plasma); it is stored by WirePlumber and survives restart and
+reconnect.
 
 Volumes: new sinks start at 40 % (0.064 linear, -23.9 dB, WirePlumber's
 default for new sinks). A volume the user changed is stored by WirePlumber

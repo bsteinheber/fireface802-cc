@@ -4,8 +4,8 @@
 
 **Using the original RME Fireface 802 under Linux:**
 switching to class compliant mode, by hand or automatically when the unit
-is connected, and an audio profile with six stereo outputs and one stereo
-input for PipeWire.
+is connected, and an audio profile with six stereo outputs and (from
+`ff802-ucm-profile` 0.4.0) four mono inputs for PipeWire.
 
 > **In short:** Out of the box, the Fireface 802 talks to the computer
 > over an RME-specific USB protocol for which Linux has no driver. In a
@@ -79,8 +79,10 @@ cannot do much with that: they expect individual stereo outputs such as
 - **Automatically when connected** (optional): if the unit arrives in
   proprietary mode, Linux prepares it for CC mode.
 - **Understandable outputs:** six stereo outputs (Analog 1/2, 3/4, 5/6,
-  7/8, Headphones 9/10 and 11/12) and one stereo input (Analog 1/2), each
-  selectable on its own in KDE Plasma and other PipeWire front ends.
+  7/8, Headphones 9/10 and 11/12) and, from `ff802-ucm-profile` 0.4.0, the
+  four front inputs 9 to 12 as mono inputs (up to 0.3.1: one stereo input,
+  Analog 1/2), each selectable on its own in KDE Plasma and other PipeWire
+  front ends.
 
 ---
 
@@ -225,7 +227,7 @@ Observations, conclusions and open questions in detail:
 |---|---|---|
 | **`ff802-cc`** | switch the mode **by hand**, detect the unit and its mode | `ff802-cc` (`check`, `enable`, `disable`), `ff802-detect` |
 | **`ff802-cc-auto`** | prepare CC mode **automatically** when the unit is connected | service, udev rule, systemd units, control command `ff802-cc-auto`, desktop notification |
-| **`ff802-ucm-profile`** | six named stereo outputs and one input on the desktop | UCM profile, helper `ff802-ucm-bind`, udev rule for the profile binding |
+| **`ff802-ucm-profile`** | six named stereo outputs and the inputs on the desktop | UCM profile, helper `ff802-ucm-bind`, udev rule for the profile binding |
 
 ### `ff802-cc`: manual switching
 
@@ -280,10 +282,14 @@ Observations, conclusions and open questions in detail:
   | … Analog Output 7/8 | 7–8 |
   | … Headphones Output 9/10 | 9–10 |
   | … Headphones Output 11/12 | 11–12 |
-  | … Analog Input 1/2 (input) | capture 1–2 |
+  | … Analog Input 9, 10, 11, 12 (inputs, mono; from 0.4.0) | capture 9, 10, 11, 12 (measured) |
+  | … Analog Input 1/2 (input; up to 0.3.1) | capture 1–2 |
 
-- All six outputs can be used at the same time and chosen per
-  application.
+- All six outputs (and the four inputs) can be used at the same time and
+  chosen per application. Analog Input 9 is the preferred input of the
+  Fireface. The line inputs 1–8, AES/EBU and ADAT are available in the
+  "Pro Audio" profile of the card. Details:
+  [docs/audio_inputs.md](docs/audio_inputs.md) (German).
 - No PipeWire or WirePlumber configuration is needed; WirePlumber 0.5
   does the splitting itself.
 - Because of a bug in alsa-lib before 1.2.16, `ff802-ucm-bind` binds the
@@ -330,6 +336,7 @@ They never access USB hardware or a real sound card.
 | Input 9 at 30 % on all twelve outputs | yes | yes, listening test (E1 for Analog 3, then all twelve) ⁴ |
 | UCM profile is loaded by alsa-lib with the real card (T1) | yes | yes, 29/29 checks |
 | six outputs and one input in PipeWire/Plasma (T3) | yes | yes |
+| inputs 9–12 on USB capture channels 9–12 (index 8–11, measured 2026-12-03); four mono inputs in PipeWire (0.4.0) | yes | channels measured; desktop test pending |
 | profile binding on another USB port | yes | yes, 2026-11-18 |
 | channel mapping measured (T2, cable loop to Line In 1) | yes (simulation) | only Analog Out 1 and 2 ² |
 | playback heard (T3, through PipeWire) | – | Analog 3/4, Headphones 9/10 and 11/12 ³ |
@@ -626,7 +633,8 @@ switches; it does not change the mode of the unit.
 
 - In KDE Plasma: System Settings → Sound, or the volume icon. There you
   find "Fireface 802 (…) Analog Output 1/2" to "Headphones Output 11/12"
-  and "Analog Input 1/2".
+  and "Analog Input 9" to "Analog Input 12" (up to 0.3.1: "Analog Input
+  1/2").
 - In a terminal:
 
   ```sh
@@ -685,6 +693,7 @@ The documents under `docs/` are in German.
 | Channel mapping, measurement tool `ff802-chanmap` (T2) | [docs/audio_t2_plan.md](docs/audio_t2_plan.md) |
 | Results of T2 (original logs, evaluation) | [docs/audio_t2_results/](docs/audio_t2_results/README.md) |
 | PipeWire, WirePlumber, Plasma (T3) | [docs/audio_t3.md](docs/audio_t3.md) |
+| Inputs 9–12 as mono inputs, channel measurement | [docs/audio_inputs.md](docs/audio_inputs.md) |
 | Profile binding on every USB port | [docs/audio_t3_usb_port.md](docs/audio_t3_usb_port.md) |
 | Packages, versions, installation status | [docs/packages.md](docs/packages.md) |
 | Internal mixer, Software Playback faders, observations | [docs/mixer_routing.md](docs/mixer_routing.md) |

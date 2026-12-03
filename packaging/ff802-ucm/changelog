@@ -1,3 +1,24 @@
+ff802-ucm-profile (0.4.0~dev1) UNRELEASED; urgency=medium
+
+  * Development build, not released; for the hardware test.
+  * HiFi profile: the four front microphone / instrument inputs 9, 10, 11
+    and 12 are separate mono sources "Analog Input 9" ... "Analog Input 12"
+    (UCM devices Mic1..Mic4, SplitPCM "ff802_mono_in" on capture channels
+    8, 9, 10, 11). The assignment was measured on the unit (2026-12-03:
+    each input alone, signal on exactly one capture channel each).
+    Analog Input 9 has the highest capture priority (200, then 190, 180,
+    170) and is the preferred source within the Fireface.
+  * The stereo source "Analog Input 1/2" (device Line5, capture channels
+    0/1) is removed from the HiFi profile. The line inputs 1-8, AES/EBU
+    and ADAT stay available in the Pro Audio profile of the card.
+  * Outputs unchanged: the six stereo sinks keep their devices, names,
+    channels and priorities (the playback part of the profile is
+    textually identical).
+  * README.Debian: the outdated status section is replaced (T2/T3 results,
+    mixer routing, measured inputs); package description updated.
+
+ -- Bernhard Steinheber <bernhard@steinheber.info>  Thu, 03 Dec 2026 18:00:00 +0100
+
 ff802-ucm-profile (0.3.1) unstable; urgency=medium
 
   * License: the UCM files (/usr/share/alsa/ucm2/USB-Audio/...) and the

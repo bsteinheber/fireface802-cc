@@ -1,5 +1,13 @@
 # ALSA-UCM-Profil für das Fireface 802 (Class-Compliant-Modus)
 
+> **Nachtrag 2026-12-03 (`ff802-ucm-profile` 0.4.0~dev1, am Gerät noch
+> zu testen):** Das HiFi-Profil bietet statt „Analog Input 1/2“ die vier
+> Front-Eingänge **9, 10, 11, 12 als Mono-Quellen** „Analog Input 9“ bis
+> „Analog Input 12“ (Geräte `Mic1`–`Mic4`, Aufnahmekanäle 8–11, am Gerät
+> gemessen). „Analog Input 9“ ist die bevorzugte Quelle. Line In 1–8, AES
+> und ADAT bleiben im Profil „Pro Audio“. Einzelheiten:
+> [audio_inputs.md](audio_inputs.md). Die Ausgänge sind unverändert.
+>
 > **Stand: Debian-Paket `ff802-ucm-profile`, auf dem Host Version 0.3.0
 > installiert (UCM-Dateien seit 0.1.0 unverändert).**
 > **T1 ist bestanden** ([Lauf 2 am 2026-11-17](#t1-lauf-2-am-2026-11-17):
@@ -23,7 +31,8 @@
 ## Ziel
 
 Unter KDE Plasma sollen sechs **eigenständig auswählbare** Stereo-Ausgabegeräte
-und ein Stereo-Eingabegerät erscheinen:
+und (ab 0.4.0) vier Mono-Eingabegeräte erscheinen (bis 0.3.1 ein
+Stereo-Eingabegerät „Analog Input 1/2“, Gerät `Line 5`, Kanäle 0/1):
 
 | UCM-Gerät (Datei) | Name in alsa-lib | Bezeichnung (UCM-Comment) | Richtung | USB-Kanäle (unbestätigt) | Priorität |
 |---|---|---|---|---|---|
@@ -33,14 +42,17 @@ und ein Stereo-Eingabegerät erscheinen:
 | `Line 2` | `Line2` | Analog Output 3/4 | Wiedergabe | 2, 3 | 191 |
 | `Line 3` | `Line3` | Analog Output 5/6 | Wiedergabe | 4, 5 | 190 |
 | `Line 4` | `Line4` | Analog Output 7/8 | Wiedergabe | 6, 7 | 189 |
-| `Line 5` | `Line5` | Analog Input 1/2 | Aufnahme | 0, 1 | 192 |
+| `Mic 1` | `Mic1` | Analog Input 9 | Aufnahme (mono) | 8 (gemessen) | 200 (Standard) |
+| `Mic 2` | `Mic2` | Analog Input 10 | Aufnahme (mono) | 9 (gemessen) | 190 |
+| `Mic 3` | `Mic3` | Analog Input 11 | Aufnahme (mono) | 10 (gemessen) | 180 |
+| `Mic 4` | `Mic4` | Analog Input 12 | Aufnahme (mono) | 11 (gemessen) | 170 |
 
 alsa-lib ab 1.2.15 normalisiert Gerätenamen nach `use-case.h`: Das
 Leerzeichen vor der Nummer entfällt (`verb_normalize_device_names()` in
 `src/ucm/parser.c`), und die Geräte werden nach Priorität sortiert.
 `alsaucm`, PipeWire und WirePlumber sehen nur die Namen der zweiten Spalte.
 
-AES/EBU, ADAT und die übrigen Eingänge erhalten keine eigenen Geräte. Sie
+AES/EBU, ADAT und die Line-Eingänge 1–8 erhalten keine eigenen Geräte. Sie
 bleiben über das Profil `pro-audio` erreichbar. Die Geräte- und
 Kommentarnamen folgen den RME-UCX-Profilen von upstream und sind englisch.
 

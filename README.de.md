@@ -4,8 +4,8 @@
 
 **Das ursprüngliche RME Fireface 802 unter Linux verwenden:**
 Umschaltung in den Class-Compliant-Modus, von Hand oder automatisch beim
-Anschließen, und ein Audioprofil mit sechs Stereo-Ausgängen und einem
-Stereo-Eingang für PipeWire.
+Anschließen, und ein Audioprofil mit sechs Stereo-Ausgängen und (ab
+`ff802-ucm-profile` 0.4.0) vier Mono-Eingängen für PipeWire.
 
 > **Kurz gesagt:** Das Fireface 802 meldet sich ab Werk mit einem
 > RME-eigenen USB-Protokoll, für das Linux keinen Treiber hat. In einer
@@ -80,8 +80,10 @@ können damit wenig anfangen: Sie erwarten einzelne Stereo-Ausgänge wie
 - **Automatisch beim Anschließen** (auf Wunsch): Kommt das Gerät im
   proprietären Modus an, bereitet Linux es für den CC-Modus vor.
 - **Verständliche Ausgänge:** sechs Stereo-Ausgänge (Analog 1/2, 3/4, 5/6,
-  7/8, Kopfhörer 9/10 und 11/12) und ein Stereo-Eingang (Analog 1/2), die
-  in KDE Plasma und anderen PipeWire-Oberflächen einzeln auswählbar sind.
+  7/8, Kopfhörer 9/10 und 11/12) und, ab `ff802-ucm-profile` 0.4.0, die vier
+  Front-Eingänge 9 bis 12 als Mono-Eingänge (bis 0.3.1: ein Stereo-Eingang,
+  Analog 1/2), die in KDE Plasma und anderen PipeWire-Oberflächen einzeln
+  auswählbar sind.
 
 ---
 
@@ -227,7 +229,7 @@ Beobachtungen, Schlussfolgerungen und offene Fragen im Einzelnen:
 |---|---|---|
 | **`ff802-cc`** | Modus **von Hand** wechseln, Gerät und Modus erkennen | `ff802-cc` (`check`, `enable`, `disable`), `ff802-detect` |
 | **`ff802-cc-auto`** | CC-Modus **automatisch** beim Anschließen vorbereiten | Dienst, udev-Regel, systemd-Units, Steuerbefehl `ff802-cc-auto`, Desktop-Benachrichtigung |
-| **`ff802-ucm-profile`** | sechs benannte Stereo-Ausgänge und ein Eingang im Desktop | UCM-Profil, Hilfsprogramm `ff802-ucm-bind`, udev-Regel für die Profilzuordnung |
+| **`ff802-ucm-profile`** | sechs benannte Stereo-Ausgänge und die Eingänge im Desktop | UCM-Profil, Hilfsprogramm `ff802-ucm-bind`, udev-Regel für die Profilzuordnung |
 
 ### `ff802-cc`: manuelle Umschaltung
 
@@ -283,9 +285,13 @@ Beobachtungen, Schlussfolgerungen und offene Fragen im Einzelnen:
   | … Analog Output 7/8 | 7–8 |
   | … Headphones Output 9/10 | 9–10 |
   | … Headphones Output 11/12 | 11–12 |
-  | … Analog Input 1/2 (Eingang) | Aufnahme 1–2 |
+  | … Analog Input 9, 10, 11, 12 (Eingänge, mono; ab 0.4.0) | Aufnahme 9, 10, 11, 12 (gemessen) |
+  | … Analog Input 1/2 (Eingang; bis 0.3.1) | Aufnahme 1–2 |
 
-- Alle sechs Ausgänge sind gleichzeitig nutzbar und pro Programm wählbar.
+- Alle sechs Ausgänge (und die vier Eingänge) sind gleichzeitig nutzbar und
+  pro Programm wählbar. Analog Input 9 ist der bevorzugte Eingang des
+  Fireface. Line In 1–8, AES/EBU und ADAT stehen im Profil „Pro Audio“ der
+  Karte zur Verfügung. Einzelheiten: [docs/audio_inputs.md](docs/audio_inputs.md).
 - Es ist keine PipeWire- oder WirePlumber-Konfiguration nötig;
   WirePlumber 0.5 übernimmt die Aufteilung selbst.
 - Wegen eines Fehlers in alsa-lib vor 1.2.16 verknüpft `ff802-ucm-bind`
@@ -333,6 +339,7 @@ Kubuntu 26.04.1 durchgeführt.
 | Input 9 mit 30 % auf allen zwölf Ausgängen | ja | ja, Hörtest (E1 für Analog 3, dann alle zwölf) ⁴ |
 | UCM-Profil wird von alsa-lib mit der echten Karte geladen (T1) | ja | ja, 29/29 Prüfungen |
 | sechs Ausgänge und ein Eingang in PipeWire/Plasma (T3) | ja | ja |
+| Eingänge 9–12 auf USB-Aufnahmekanälen 9–12 (Index 8–11, gemessen 2026-12-03); vier Mono-Eingänge in PipeWire (0.4.0) | ja | Kanäle gemessen; Desktop-Test ausstehend |
 | Profilzuordnung an einem anderen USB-Anschluss | ja | ja, 2026-11-18 |
 | Kanalzuordnung gemessen (T2, Kabelschleife auf Line In 1) | ja (Simulation) | nur Analog Out 1 und 2 ² |
 | Wiedergabe gehört (T3, über PipeWire) | – | Analog 3/4, Kopfhörer 9/10 und 11/12 ³ |
@@ -628,7 +635,8 @@ automatische Umschaltungen; es ändert den Modus des Geräts nicht.
 
 - In KDE Plasma: Systemeinstellungen → Audio bzw. das Lautstärke-Symbol.
   Dort erscheinen „Fireface 802 (…) Analog Output 1/2“ bis „Headphones
-  Output 11/12“ und „Analog Input 1/2“.
+  Output 11/12“ und „Analog Input 9“ bis „Analog Input 12“ (bis 0.3.1:
+  „Analog Input 1/2“).
 - Im Terminal:
 
   ```sh
@@ -687,6 +695,7 @@ Die Dokumente unter `docs/` sind auf Deutsch.
 | Kanalzuordnung, Messwerkzeug `ff802-chanmap` (T2) | [docs/audio_t2_plan.md](docs/audio_t2_plan.md) |
 | Ergebnisse von T2 (Originalprotokolle, Auswertung) | [docs/audio_t2_results/](docs/audio_t2_results/README.md) |
 | PipeWire, WirePlumber, Plasma (T3) | [docs/audio_t3.md](docs/audio_t3.md) |
+| Eingänge 9–12 als Mono-Eingänge, Kanalmessung | [docs/audio_inputs.md](docs/audio_inputs.md) |
 | Profilzuordnung an jedem USB-Anschluss | [docs/audio_t3_usb_port.md](docs/audio_t3_usb_port.md) |
 | Pakete, Versionen, Installationsstand | [docs/packages.md](docs/packages.md) |
 | Interner Mixer, Software-Playback-Fader, Beobachtungen | [docs/mixer_routing.md](docs/mixer_routing.md) |

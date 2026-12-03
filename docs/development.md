@@ -22,7 +22,7 @@ T3 Integration in PipeWire/WirePlumber/Plasma, T4 USB-Modusverwaltung.
 | 1  | Kodierung der Registerbefehle und Tests | abgeschlossen |
 | 2a | Diagnoseprogramm `ff802-detect`: lesende Geräteerkennung | abgeschlossen, auf dem Host getestet |
 | 2b | Umschaltprogramm `ff802-cc` mit Diagnosemodus | abgeschlossen; `enable` mit Port-Reset und `disable` am 2026-11-19 am Gerät erfolgreich getestet; Paket `ff802-cc` **0.4.0 auf dem Host installiert** (gebaut aus Commit `e12a1d0`, siehe [packages.md](packages.md#v040)) |
-| 3 | ALSA-UCM-Profil mit sechs Stereo-Ausgängen für den CC-Modus, Debian-Paket `ff802-ucm-profile` (T1, T3) | T1 bestanden, T3 funktional erfolgreich getestet (sechs Stereo-Ausgänge, ein Stereo-Eingang; Analog 3/4, Kopfhörer 9/10 und 11/12 mit realer Wiedergabe); Version **0.3.0 auf dem Host installiert**, automatischer USB-Portwechsel erfolgreich getestet (2026-11-18, [audio_t3_usb_port.md](audio_t3_usb_port.md)) |
+| 3 | ALSA-UCM-Profil mit sechs Stereo-Ausgängen für den CC-Modus, Debian-Paket `ff802-ucm-profile` (T1, T3) | T1 bestanden, T3 funktional erfolgreich getestet (sechs Stereo-Ausgänge, ein Stereo-Eingang; Analog 3/4, Kopfhörer 9/10 und 11/12 mit realer Wiedergabe); Version **0.3.1 auf dem Host installiert** (Release v0.5.0), automatischer USB-Portwechsel erfolgreich getestet (2026-11-18, [audio_t3_usb_port.md](audio_t3_usb_port.md)); 0.4.0~dev1: statt „Analog Input 1/2“ die Front-Eingänge 9–12 als vier Mono-Quellen, Kanalzuordnung am Gerät gemessen (2026-12-03), Desktop-Test ausstehend ([audio_inputs.md](audio_inputs.md)) |
 | 4 | Messwerkzeug `ff802-chanmap` für die Kanalzuordnung (Hardwaretest T2) | Werkzeug fertig; T2 am 2026-11-17 ausgeführt, **nur Analog Out 1 und 2 nachgewiesen** (Out 3, 5, 7 ohne erkanntes Signal, Out 4 abgebrochen, Rest nicht gemessen; kein Nachweis eines Fehlers). Protokolle und Auswertung: [audio_t2_results/](audio_t2_results/README.md). Die Markierung `FF802-CHANNEL-MAP: UNVERIFIED` im Profil bleibt |
 | T4 | Automatischer Wechsel in den CC-Modus beim Anschließen/Systemstart, Debian-Paket `ff802-cc-auto`; Untersuchung `ff802-cc disable` | 0.1.x: Umschaltung mit Umstecken, am Gerät getestet; 0.2.0: automatischer Port-Reset (wie `ff802-cc enable`), am Gerät getestet 2026-11-23 ([t4_port_reset.md](t4_port_reset.md)); `disable` ist Teil von `ff802-cc` |
 | M | Mixer-Initialisierung im CC-Modus über den ALSA-Sequencer (Paket `ff802-cc-auto` 0.2.1, `ff802-mixer-init`) | Hardwaretests B.2–B.4, D1–D3, E1; Konfiguration `ff802-mixer-init-v3` mit 38 Registern, Integrationstest mit dev6 bestanden (2026-11-23, [mixer_v3_integration.md](mixer_v3_integration.md)); v4 mit vollständiger 12×12-Playback-Matrix (168 Register), Hardwaretest mit `0.2.1~dev1` bestanden (2026-11-25, [mixer_v4.md](mixer_v4.md)) |
@@ -197,8 +197,9 @@ ab. Ablauf, Registerliste, Bedienung und Installation:
 | `ucm_alsa_eval` | Auswertung des Profils durch die echte alsa-lib mit nachgebildeter Fireface-Karte; führt das T1-Skript im Container aus (braucht `alsa-ucm-conf` und alsa-lib 1.2.15.x) |
 | `ucm_t1_script` | Host-Test-Skript T1 und Host-Wrapper gegen nachgebautes UCM-Verzeichnis, procfs und `alsaucm` |
 | `deb_package` | Paket: reproduzierbarer Bau, Inhalt, Installation, Gerätezuordnung, Upgrade, Entfernung und Purge in isolierter Wurzel; installierter Baum mit der echten alsa-lib ausgewertet |
+| `capture_levels_script` | Auswerteskript `ff802-capture-levels.sh` (Pegel je Kanal aus Rohaufnahmen) mit erzeugten Daten |
 | `ucm_bind_udev` | T3 0.3.0: udev-Hook `ff802-ucm-bind udev <N>` an neuen Ports, Idempotenz, fremde Dateien, nur das originale 802, alsa-lib ≥ 1.2.16, udev-Regel statisch |
-| `pw_integration` | T3: private PipeWire-Sitzung (PipeWire 1.6.x, WirePlumber 0.5.x) mit unverändertem WirePlumber-ALSA-Monitor gegen nachgebildete Karte im Paketaufbau: sechs Sinks und eine Quelle, Signalwege bis zum Hardwarekanal, Startlautstärke, Anstecken während der Wiedergabe, Persistenz, Host-Skript `ff802-t3-host.sh` (braucht `pipewire`, `wireplumber`, `pipewire-pulse`, `pulseaudio-utils`, `libspa-0.2-dev`) |
+| `pw_integration` | T3: private PipeWire-Sitzung (PipeWire 1.6.x, WirePlumber 0.5.x) mit unverändertem WirePlumber-ALSA-Monitor gegen nachgebildete Karte im Paketaufbau: sechs Sinks und (ab 0.4.0) vier Mono-Quellen, Signalwege bis zum Hardwarekanal (auch Aufnahme), Startlautstärke, Anstecken während der Wiedergabe, Persistenz, Host-Skript `ff802-t3-host.sh` (braucht `pipewire`, `wireplumber`, `pipewire-pulse`, `pulseaudio-utils`, `libspa-0.2-dev`) |
 | `test_chanmap_*`, `chanmap_cli_*`, `check_chanmap_sources`, `chanmap_binary_symbols` | ff802-chanmap: Simulation korrekter und falscher Zuordnungen, aller Abbruch- und Fehlerfälle, Pegelwächter, Kartenerkennung, pw-reserve, Auswertung, ALSA-Backend am `null`-Plugin |
 | `test_auto_sysfs`, `test_auto_switch` | T4: Identität aus sysfs, Zustandsdateien, Sperre, automatischer Ablauf mit allen Fehler- und Änderungsfällen; Mixer-Initialisierung im CC-Zweig |
 | `test_mixer_init`, `test_mixer_port`, `test_mixer_run` | Mixer-Initialisierung: Registerliste gegen Messwerte und Formeln, SysEx-Bytes, Soundkarte aus sysfs, Auswahl des Sequencer-Ports, Ablauf gegen simuliertes MIDI-Backend mit allen Fehlerfällen |
@@ -226,44 +227,12 @@ PipeWire-Socket zu lang ist („scratch dir path too long“). Build-Ordner
 deshalb mit kurzem Pfad anlegen, z. B. `build-<name>/` im Projektordner
 (von `.gitignore` erfasst).
 
-## Vorgemerkt für das nächste Paket-Release
+## Erledigt: vorgemerkte Korrektur von README.Debian
 
-Die folgende Korrektur betrifft eine Datei des Pakets
-`ff802-ucm-profile`. Sie ist bewusst **noch nicht** umgesetzt: Das Paket
-bleibt in v0.5.0 unverändert bei 0.3.1, damit gleiche Versionsnummern
-nicht unterschiedliche Inhalte bekommen. Beim nächsten Paketbau umsetzen
-und dabei die Version auf 0.3.2 erhöhen (Changelog „documentation
-only“). Die zweite früher vorgemerkte Korrektur (Kopfkommentar von
-`/usr/bin/ff802-cc-auto` zu `ff802-cc disable`) ist mit `ff802-cc-auto`
-0.2.0 umgesetzt.
-
-**1. `packaging/ff802-ucm/README.Debian`**
-(installiert als `/usr/share/doc/ff802-ucm-profile/README.Debian`): Der
-Abschnitt „Status“ ist überholt. Er gibt den Stand vor T2/T3 wieder und
-erwähnt das Mixer-Routing nicht.
-
-Bisher:
-
-```
-Status: the profile is evaluated correctly by alsa-lib with the real card
-(host test T1). Analog outputs 1 and 2 are physically confirmed; the other
-outputs are not yet verified (hardware test T2). Do not rely on the other
-output names before T2.
-```
-
-Vorgesehen:
-
-```
-Status: the profile is evaluated correctly by alsa-lib with the real card
-(host test T1). The channel measurement (hardware test T2) confirmed
-Analog outputs 1 and 2 and Line In 1; the other outputs were not
-confirmed by it. Independently, Analog 3/4 and Headphones 9/10 and 11/12
-were heard with real playback through PipeWire (T3). Analog 5/6, 7/8 and
-Line In 2 are not demonstrated.
-Whether a channel is audible at a socket also depends on the routing
-(faders) in the internal mixer of the unit, which this package does not
-set.
-```
+Die früher hier vorgemerkte Korrektur des Abschnitts „Status“ in
+`packaging/ff802-ucm/README.Debian` (Stand vor T2/T3, Mixer-Routing nicht
+erwähnt) ist mit `ff802-ucm-profile` 0.4.0~dev1 umgesetzt, zusammen mit
+den neuen Eingängen. Eine eigene Version 0.3.2 gibt es deshalb nicht.
 
 ## Dokumente
 
@@ -275,6 +244,7 @@ set.
 - [audio_t2_plan.md](audio_t2_plan.md): Hardwaretest T2 (Kanalzuordnung) mit `ff802-chanmap`
 - [audio_t3.md](audio_t3.md): T3, Integration in PipeWire/WirePlumber/Plasma, Lautstärkesicherheit, Host-Test
 - [audio_t3_usb_port.md](audio_t3_usb_port.md): T3 0.3.0, automatische UCM-Bindung an jedem USB-Port (udev-Hook), Annahmen, Host-Testplan
+- [audio_inputs.md](audio_inputs.md): Eingänge 9–12 als Mono-Quellen im HiFi-Profil, Messung der Kanalzuordnung (0.4.0)
 - [t4_usb_mode.md](t4_usb_mode.md): T4, automatischer CC-Moduswechsel: Architektur, Sicherheit, Installation, Aktivierung, Diagnose, Rollback, Tests
 - [t4_port_reset.md](t4_port_reset.md): T4, automatischer Port-Reset nach dem CC-Befehl (0.2.0~dev4)
 - [t4_disable.md](t4_disable.md): T4, Untersuchung `ff802-cc disable` (Rückweg in den proprietären Modus)
