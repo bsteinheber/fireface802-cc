@@ -5,7 +5,10 @@
 > und `ff802-ucm-profile` 0.3.1. In Entwicklung (nicht veröffentlicht):
 > `ff802-ucm-profile` **0.4.0~dev1** mit den Front-Eingängen 9–12 als vier
 > Mono-Quellen statt „Analog Input 1/2“
-> ([audio_inputs.md](audio_inputs.md)); Hardwaretest am Host ausstehend.
+> ([audio_inputs.md](audio_inputs.md)); am Gerät getestet (2026-12-03).
+> Außerdem `ff802-cc-auto` **0.3.0~dev1**: Mixer v5 (204 Register, Input
+> 9–12 auf alle Ausgänge) und das Programm `ff802-input` (Inst der
+> Eingänge 9–12); Hardwaretest ausstehend ([input_stage.md](input_stage.md)).
 >
 > Zum Release v0.5.0: `ff802-cc-auto` 0.2.1 ersetzt den nicht
 > veröffentlichten ersten Release-Kandidaten 0.2.0 (Mixer v3), der am
@@ -54,6 +57,14 @@ veröffentlicht; ihr Verlauf steht im Changelog des Pakets. dev6 ist der
 am Gerät getestete Stand mit Mixer v3, aus dem 0.2.0 hervorging. 0.2.0 war
 der erste Release-Kandidat (Mixer v3, nicht veröffentlicht); 0.2.1~dev1
 ist der am Gerät getestete Stand mit Mixer v4, aus dem 0.2.1 hervorgeht.
+
+### Nicht veröffentlichter Stand von `ff802-cc-auto`: 0.3.0~dev1
+
+Mixer-Initialisierung v5 (204 Register: v4 unverändert, dann Input 10–12
+→ alle zwölf Ausgänge mit 30 %) und das neue Programm `/usr/bin/ff802-input`
+(Inst der Front-Eingänge 9–12, nie 48 V), auch als
+`ff802-cc-auto input …` ([input_stage.md](input_stage.md)). Rückweg:
+`ff802-cc-auto_0.2.1_amd64.deb` aus dem Release v0.5.0 mit `dpkg -i`.
 
 ### Nicht veröffentlichter Stand von `ff802-ucm-profile`: 0.4.0~dev1
 

@@ -216,6 +216,17 @@ Nothing else is changed and nothing is read from the unit. Turn it on
 with `ff802-cc-auto mixer-init on`. Details:
 [docs/mixer_init.md](docs/mixer_init.md) (German).
 
+**In test (`ff802-cc-auto` 0.3.0~dev1, not released):** the list grows
+to 204 registers (`ff802-mixer-init-v5`): Input 10, 11, 12 -> all twelve
+outputs at 30 % as well, i.e. direct monitoring of all four front inputs.
+The new program `ff802-input` switches **Inst** of a front input 9..12
+(TS jack instead of XLR). Without Inst an input listens to its XLR socket
+only, so an instrument in the TS jack is not heard and its gain knob seems
+to do nothing (RME user's guide: "Inst. Switches inputs 9 to 12
+individually from XLR to the TS jack"; the unit has no button for it).
+`ff802-input` never switches 48 V and cannot set the gain (front knobs).
+Details: [docs/input_stage.md](docs/input_stage.md) (German).
+
 Observations, conclusions and open questions in detail:
 [docs/mixer_routing.md](docs/mixer_routing.md) (German).
 
@@ -334,6 +345,8 @@ They never access USB hardware or a real sound card.
 | mixer initialisation, 38 registers (`ff802-mixer-init-v3`) | yes | yes, 2026-11-23, two power cycles ⁴ |
 | full 12 x 12 playback matrix, 168 registers (`ff802-mixer-init-v4`) | yes | yes, 2026-11-25, check script and listening test ⁵ |
 | Input 9 at 30 % on all twelve outputs | yes | yes, listening test (E1 for Analog 3, then all twelve) ⁴ |
+| Input 10–12 at 30 % on all twelve outputs, 204 registers (`ff802-mixer-init-v5`, 0.3.0~dev1) | yes | pending |
+| Inst (TS jack) of inputs 9–12 with `ff802-input` (0.3.0~dev1) | yes | pending |
 | UCM profile is loaded by alsa-lib with the real card (T1) | yes | yes, 29/29 checks |
 | six outputs and one input in PipeWire/Plasma (T3) | yes | yes |
 | inputs 9–12 on USB capture channels 9–12 (index 8–11, measured 2026-12-03); four mono inputs in PipeWire (0.4.0) | yes | channels measured; desktop test pending |
@@ -698,6 +711,7 @@ The documents under `docs/` are in German.
 | Packages, versions, installation status | [docs/packages.md](docs/packages.md) |
 | Internal mixer, Software Playback faders, observations | [docs/mixer_routing.md](docs/mixer_routing.md) |
 | Mixer initialisation (168 registers), register list | [docs/mixer_init.md](docs/mixer_init.md) |
+| Front inputs 9–12: Inst, gain, direct monitoring, hardware test | [docs/input_stage.md](docs/input_stage.md) |
 | Hardware tests B.4, D1, D3, E1; integration test v3 | [docs/mixer_b4.md](docs/mixer_b4.md), [docs/mixer_d1.md](docs/mixer_d1.md), [docs/mixer_d3.md](docs/mixer_d3.md), [docs/mixer_e1.md](docs/mixer_e1.md), [docs/mixer_v3_integration.md](docs/mixer_v3_integration.md), [docs/mixer_v4.md](docs/mixer_v4.md) |
 | Release notes v0.5.0 | [docs/release-notes-v0.5.0.md](docs/release-notes-v0.5.0.md) |
 | Source layout, build options, tests, development phases | [docs/development.md](docs/development.md) |

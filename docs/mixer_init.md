@@ -1,9 +1,11 @@
 # Mixer-Initialisierung im Class-Compliant-Modus
 
-> **Stand 2026-11-25: Konfiguration `ff802-mixer-init-v4` (168 Register,
-> Prüfsumme `0xC43D2879`), Paket `ff802-cc-auto` 0.2.1 (Release v0.5.0),
-> am Gerät getestet 2026-11-25 mit 0.2.1~dev1 ([mixer_v4.md](mixer_v4.md)).** Darin
-> unverändert enthalten: `ff802-mixer-init-v3` (Einträge 1–38,
+> **Stand 2026-12-03: Konfiguration `ff802-mixer-init-v5` (204 Register,
+> Prüfsumme `0xCB67AE61`), Entwicklungspaket `ff802-cc-auto` 0.3.0~dev1,
+> am Gerät noch nicht geprüft ([input_stage.md](input_stage.md)).** Darin
+> unverändert enthalten: `ff802-mixer-init-v4` (Einträge 1–168,
+> `0xC43D2879`, Release v0.5.0 mit `ff802-cc-auto` 0.2.1, am Gerät
+> getestet 2026-11-25, [mixer_v4.md](mixer_v4.md)), `ff802-mixer-init-v3` (Einträge 1–38,
 > `0xEC858A44`, am Gerät getestet mit 0.2.0~dev6/0.2.0) und
 > `ff802-mixer-init-v2` (1–26, `0xC97A359C`).
 > Betrifft nur das **ursprüngliche RME Fireface 802** (nicht das 802 FS)
@@ -33,15 +35,18 @@ Windows:
   von 1…12 (p ≠ o) **aus** (ab v4): Die 12×12-Matrix ist damit vollständig
   festgelegt, unabhängig von früheren TotalMix-Einstellungen (Anlass:
   Playback 3/4 war zusätzlich auf Phones 11/12 zu hören,
-  [mixer_v4.md](mixer_v4.md)).
+  [mixer_v4.md](mixer_v4.md)),
+- Input 10, 11, 12 (Mic/Inst 10–12) → Hardware Output 1…12 ebenfalls mit
+  30 % (ab v5): Direct Monitoring aller vier Front-Eingänge ohne Latenz
+  ([input_stage.md](input_stage.md)).
 
-Das sind **genau 168 Registerzugriffe** (v4; v3: 38, v2: 26, v1: 24, ohne die
+Das sind **genau 204 Registerzugriffe** (v5; v4: 168, v3: 38, v2: 26, v1: 24, ohne die
 beiden Kreuzverbindungen von v2). Gesendet werden sie als RME-SysEx über den
 ALSA-Sequencer an den MIDI-Port „Port 2“ des Geräts.
 
 **Nicht verändert** werden Playback 13…30 (AES, ADAT) auf allen Ausgängen,
-jede Quelle auf den Ausgängen 13…30, alle Eingangs-Routings außer
-Input 9, die Eingangsverstärkung, Pan, Mute, Control Room,
+jede Quelle auf den Ausgängen 13…30, die Routings der Line-Eingänge 1–8,
+die Eingangsverstärkung, Inst, 48 V, Pan, Mute, Control Room,
 Eingangsempfindlichkeiten, Clock und sonstige Geräteeinstellungen.
 Innerhalb der 12×12-Playback-Matrix bleibt dagegen nichts übrig: Jede
 Verbindung wird gesetzt (ab v4). Es wird nichts aus dem Gerät gelesen;
@@ -62,6 +67,7 @@ es gibt kein Rückgängig.
 | Input 9 → alle zwölf Ausgänge | **am Gerät** (Integrationstest v3, dev6: auf allen zwölf hörbar, Hörprüfung) |
 | **Folge von 38 Nachrichten** (v3) | **am Gerät**: dev5 mit einem Durchgang unvollständig wirksam (Playback → Phones), dev6 mit zwei Durchgängen bestanden ([mixer_v3_integration.md](mixer_v3_integration.md)) |
 | **Folge von 168 Nachrichten** (v4, vollständige 12×12-Matrix) | **am Gerät** (2026-11-25, `0.2.1~dev1`, zwei Durchgänge): Prüfskript bestanden, Playback 3/4 nur noch auf Analog 3/4 ([mixer_v4.md](mixer_v4.md)) |
+| Input 10–12 → alle zwölf Ausgänge, **Folge von 204 Nachrichten** (v5) | **nur simuliert**; Hardwaretest steht aus ([input_stage.md](input_stage.md)) |
 | Lauf im systemd-Dienst (Härtung, `DeviceAllow=char-alsa`, Boot) | **nur simuliert** (Dienstaufruf mit Simulationsbuild, `systemd-analyze`) |
 | Wartezeiten, Sperre, gleichzeitige Ereignisse, Fehlerfälle, Benachrichtigung | **nur simuliert** |
 | Paketbau, Installation, Upgrade, Entfernung | in isolierter Wurzel getestet, nicht auf dem Host |
@@ -109,22 +115,24 @@ es gibt kein Rückgängig.
 | 37 | `0x4288` | `0x2666` | Input 9 → Phones 11, 30 % | `F0 00 20 0D 10 00 66 4C 20 14 04 F7` |
 | 38 | `0x42C8` | `0x2666` | Input 9 → Phones 12, 30 % | `F0 00 20 0D 10 00 66 4C 20 16 0C F7` |
 | 39–168 | `0x4000 \| (o−1) << 6 \| (0x20 + p−1)` | `0x0000` | Playback p → Output o, aus, für alle p ≠ o aus 1…12 außer den Einträgen 1–2; nach Ausgang o, dann Playback p (z. B. 39 = `0x4021` Playback 2 → Analog 1, 149 = `0x42A2` Playback 3 → Phones 11, 168 = `0x42EA` Playback 11 → Phones 12) | `ff802-mixer-init --list` |
+| 169–204 | `0x4000 \| (o−1) << 6 \| (i−1)`, i = 10, 11, 12 | `0x2666` | Input 10, 11, 12 → Output 1…12, 30 %; nach Eingang, dann Ausgang (169 = `0x4009` Input 10 → Analog 1, 204 = `0x42CB` Input 12 → Phones 12) | `ff802-mixer-init --list` |
 
-Die Einträge 1–38 sind die Konfiguration v3 (eigene Prüfsumme
+Die Einträge 1–168 sind die Konfiguration v4 (eigene Prüfsumme
+`0xC43D2879`), die Einträge 1–38 die Konfiguration v3 (eigene Prüfsumme
 `0xEC858A44`), die Einträge 1–26 die Konfiguration v2, unverändert in Inhalt und
 Reihenfolge (eigene Prüfsumme `0xC97A359C`, ebenfalls vor jedem Lauf
 geprüft); 3–26 sind die ursprüngliche Liste v1. Die Einträge 27–38 haben
 die Adresse `0x4000 | (k−1) << 6 | 8` (Quellindex 8 = Mic/Inst 9) und den
 Wert `0x2666` = `lround(0,3 · 0x8000)`. Die Liste ist eine Konstante in
 [mixer_init.c](../src/mixer_init.c). Es wird zur Laufzeit keine Adresse
-berechnet; vor jedem Lauf werden die Einträge gegen die Formeln und alle drei
+berechnet; vor jedem Lauf werden die Einträge gegen die Formeln und alle vier
 Prüfsummen geprüft. `ff802-mixer-init --list` gibt genau diese Tabelle aus.
 
 **Reihenfolge:** zuerst der getestete v3-Teil unverändert (die beiden
 Kreuzverbindungen aus, die direkten Routings, die Ausgangspegel, Input 9),
 dann die übrigen 130 Kreuzverbindungen aus. Bricht ein Lauf nach 26
-Nachrichten ab, ist der v2-Teil vollständig, nach 38 genau v3; die
-zusätzlichen Abschaltungen senken nur Pegel.
+Nachrichten ab, ist der v2-Teil vollständig, nach 38 genau v3, nach 168
+genau v4; danach folgen Input 10, 11, 12.
 
 ## MIDI-Protokoll und Kodierung
 
@@ -153,8 +161,8 @@ zusätzlichen Abschaltungen senken nur Pegel.
 5. Verbindung erneut prüfen: gleiche Bus- und Gerätenummer, weiterhin
    CC-Modus, gleiche Karte.
 6. Mit dem Port verbinden.
-7. Die 168 Nachrichten in Tabellenreihenfolge senden, 10 ms Abstand (etwa
-   1,7 s je Durchgang), eine
+7. Die 204 Nachrichten in Tabellenreihenfolge senden, 10 ms Abstand (etwa
+   2,1 s je Durchgang), eine
    Protokollzeile je Register.
 8. 200 ms warten, dann die Verbindung trennen (der Kernel leert dabei den
    MIDI-Ausgang) und den Sequencer schließen.
@@ -175,7 +183,7 @@ unabhängig davon, ob die automatische Umschaltung an ist:
 | `ff802-cc enable` (Port-Reset) | neue Verbindung → „add“ → Initialisierung |
 | Rechnerneustart mit angeschlossenem Gerät | Coldplug-„add“ beim Booten → Initialisierung (kein angemeldeter Benutzer nötig) |
 | Veraltetes Ereignis (Gerät inzwischen neu verbunden) | abgelehnt, keine MIDI-Aktion; das Ereignis der neuen Verbindung initialisiert |
-| Mehrere oder gleichzeitige Ereignisse | über die Sperre `/run/ff802-cc-auto/lock` nacheinander; jeder Lauf setzt dieselben 168 Werte |
+| Mehrere oder gleichzeitige Ereignisse | über die Sperre `/run/ff802-cc-auto/lock` nacheinander; jeder Lauf setzt dieselben 204 Werte |
 
 Es gibt bewusst keinen Eintrag „schon initialisiert“ je Verbindung: Die
 Werte sind absolut, eine Wiederholung ändert nichts, und eine
@@ -184,7 +192,7 @@ verhindern. Innerhalb eines Laufs wird nichts wiederholt.
 
 **Zwei Durchgänge im Dienst (ab 0.2.0~dev6):** Nach dem ersten
 vollständigen Durchgang wartet der Dienst 5 s, prüft die Verbindung
-erneut und sendet dieselben 168 Werte noch einmal über dieselbe
+erneut und sendet dieselben 204 Werte noch einmal über dieselbe
 Verbindung (Journal: `mixer: pass 2: set …`, Ergebnis „…, twice“). Grund:
 Im Integrationstest von dev5 blieb Playback 9–12 → Phones 9–12 nach dem
 Einschalten wiederholbar ohne Wirkung, obwohl alle Nachrichten ohne Fehler
@@ -198,7 +206,7 @@ zweite Durchgang. Der Handlauf `ff802-mixer-init` sendet einmal.
 
 | Ergebnis | Bedeutung | Exit-Code des Dienstes |
 |---|---|---|
-| `done` | alle 168 Nachrichten an ALSA übergeben | 0 |
+| `done` | alle 204 Nachrichten an ALSA übergeben | 0 |
 | `no-port` | Karte oder Port nicht innerhalb von 15 s | 3 |
 | `refused` | Port nicht eindeutig, Name passt nicht, Verbindung geändert, Tabellenprüfung | 3 |
 | `not-sent` | Sequencer, Portliste oder Verbindung nicht möglich (z. B. belegt) | 3 |
@@ -206,13 +214,14 @@ zweite Durchgang. Der Handlauf `ff802-mixer-init` sendet einmal.
 | `incomplete` | Senden bei Nachricht n gescheitert; n−1 übergeben, Rest nicht | 4 |
 
 Vor dem Senden steht im Journal die Konfiguration
-(`mixer: configuration ff802-mixer-init-v4, 168 entries, checksum
-0xC43D2879 (verified).`, `mixer: entries 1..38 are ff802-mixer-init-v3,
+(`mixer: configuration ff802-mixer-init-v5, 204 entries, checksum
+0xCB67AE61 (verified).`, `mixer: entries 1..168 are ff802-mixer-init-v4,
+checksum 0xC43D2879 (verified).`, `mixer: entries 1..38 are ff802-mixer-init-v3,
 checksum 0xEC858A44 (verified).` und `mixer: entries 1..26 are ff802-mixer-init-v2,
 checksum 0xC97A359C (verified).`); `mixer-result` enthält dieselben Angaben
 (`config=`, `entries=`, `checksum=`, `base=`, `base_entries=`,
-`base_checksum=`; `base` ist v3). Die Kennung ändert sich mit jeder
-Änderung der Liste (v1: 24 Einträge, v2: 26, v3: 38, v4: 168).
+`base_checksum=`; `base` ist v4). Die Kennung ändert sich mit jeder
+Änderung der Liste (v1: 24 Einträge, v2: 26, v3: 38, v4: 168, v5: 204).
 
 Jeder Lauf schreibt `/run/ff802-cc-auto/mixer-result` und je Register eine
 Journalzeile (`journalctl -t ff802-cc-auto`). Ein Fehlschlag erzeugt

@@ -218,6 +218,18 @@ Sonst wird nichts verändert und nichts aus dem Gerät gelesen. Einschalten
 mit `ff802-cc-auto mixer-init on`. Einzelheiten:
 [docs/mixer_init.md](docs/mixer_init.md).
 
+**Im Test (`ff802-cc-auto` 0.3.0~dev1, nicht veröffentlicht):** Die Liste
+wächst auf 204 Register (`ff802-mixer-init-v5`): auch Input 10, 11, 12 →
+alle zwölf Ausgänge mit 30 %, also Direct Monitoring aller vier
+Front-Eingänge. Das neue Programm `ff802-input` schaltet **Inst** eines
+Front-Eingangs 9–12 (TS-Klinke statt XLR). Ohne Inst hört ein Eingang nur
+auf seine XLR-Buchse; ein Instrument in der Klinkenbuchse ist dann nicht
+zu hören, und sein Gain-Regler scheint nichts zu bewirken (RME-Handbuch:
+„Inst. Switches inputs 9 to 12 individually from XLR to the TS jack“; am
+Gerät gibt es dafür keinen Taster). `ff802-input` schaltet nie 48 V und
+kann den Gain nicht einstellen (Regler am Gerät). Einzelheiten:
+[docs/input_stage.md](docs/input_stage.md).
+
 Beobachtungen, Schlussfolgerungen und offene Fragen im Einzelnen:
 [docs/mixer_routing.md](docs/mixer_routing.md).
 
@@ -337,6 +349,8 @@ Kubuntu 26.04.1 durchgeführt.
 | Mixer-Initialisierung, 38 Register (`ff802-mixer-init-v3`) | ja | ja, 2026-11-23, zweimal aus- und eingeschaltet ⁴ |
 | vollständige 12×12-Playback-Matrix, 168 Register (`ff802-mixer-init-v4`) | ja | ja, 2026-11-25, Prüfskript und Hörprüfung ⁵ |
 | Input 9 mit 30 % auf allen zwölf Ausgängen | ja | ja, Hörtest (E1 für Analog 3, dann alle zwölf) ⁴ |
+| Input 10–12 mit 30 % auf allen zwölf Ausgängen, 204 Register (`ff802-mixer-init-v5`, 0.3.0~dev1) | ja | ausstehend |
+| Inst (TS-Klinke) der Eingänge 9–12 mit `ff802-input` (0.3.0~dev1) | ja | ausstehend |
 | UCM-Profil wird von alsa-lib mit der echten Karte geladen (T1) | ja | ja, 29/29 Prüfungen |
 | sechs Ausgänge und ein Eingang in PipeWire/Plasma (T3) | ja | ja |
 | Eingänge 9–12 auf USB-Aufnahmekanälen 9–12 (Index 8–11, gemessen 2026-12-03); vier Mono-Eingänge in PipeWire (0.4.0) | ja | Kanäle gemessen; Desktop-Test ausstehend |
@@ -700,6 +714,7 @@ Die Dokumente unter `docs/` sind auf Deutsch.
 | Pakete, Versionen, Installationsstand | [docs/packages.md](docs/packages.md) |
 | Interner Mixer, Software-Playback-Fader, Beobachtungen | [docs/mixer_routing.md](docs/mixer_routing.md) |
 | Mixer-Initialisierung (168 Register), Registerliste | [docs/mixer_init.md](docs/mixer_init.md) |
+| Front-Eingänge 9–12: Inst, Gain, Direct Monitoring, Hardwaretest | [docs/input_stage.md](docs/input_stage.md) |
 | Hardwaretests B.4, D1, D3, E1; Integrationstest v3 | [docs/mixer_b4.md](docs/mixer_b4.md), [docs/mixer_d1.md](docs/mixer_d1.md), [docs/mixer_d3.md](docs/mixer_d3.md), [docs/mixer_e1.md](docs/mixer_e1.md), [docs/mixer_v3_integration.md](docs/mixer_v3_integration.md), [docs/mixer_v4.md](docs/mixer_v4.md) |
 | Release-Notizen v0.5.0 | [docs/release-notes-v0.5.0.md](docs/release-notes-v0.5.0.md) |
 | Aufbau des Quellcodes, Build-Optionen, Tests, Entwicklungsphasen | [docs/development.md](docs/development.md) |

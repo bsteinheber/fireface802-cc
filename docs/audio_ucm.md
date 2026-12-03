@@ -1,7 +1,7 @@
 # ALSA-UCM-Profil für das Fireface 802 (Class-Compliant-Modus)
 
-> **Nachtrag 2026-12-03 (`ff802-ucm-profile` 0.4.0~dev1, am Gerät noch
-> zu testen):** Das HiFi-Profil bietet statt „Analog Input 1/2“ die vier
+> **Nachtrag 2026-12-03 (`ff802-ucm-profile` 0.4.0~dev1, am Gerät
+> getestet):** Das HiFi-Profil bietet statt „Analog Input 1/2“ die vier
 > Front-Eingänge **9, 10, 11, 12 als Mono-Quellen** „Analog Input 9“ bis
 > „Analog Input 12“ (Geräte `Mic1`–`Mic4`, Aufnahmekanäle 8–11, am Gerät
 > gemessen). „Analog Input 9“ ist die bevorzugte Quelle. Line In 1–8, AES

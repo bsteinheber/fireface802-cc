@@ -1,9 +1,10 @@
 # Eingänge im HiFi-Profil: Analog Input 9–12 (mono)
 
-> **Stand 2026-12-03:** umgesetzt im Paket `ff802-ucm-profile`
-> 0.4.0~dev1 (nicht veröffentlicht), automatisch getestet; der
-> Hardwaretest am Host steht aus. Betrifft nur das UCM-Profil. Ausgänge,
-> Mixer-Initialisierung und Direct Monitoring sind unverändert.
+> **Stand 2026-12-03: am Gerät getestet** mit `ff802-ucm-profile`
+> 0.4.0~dev1 (nicht veröffentlicht): `verify PASSED`, vier Mono-Quellen,
+> Zuordnung durch Aufnahmen bestätigt (Anwender). Betrifft nur das
+> UCM-Profil. Die unterschiedlichen Pegel der Eingänge 10–12 und Inst/Gain
+> behandelt [input_stage.md](input_stage.md).
 
 ## Anlass und Ziel
 
@@ -154,3 +155,18 @@ sudo apt install --allow-downgrades ./ff802-ucm-profile_0.3.1_all.deb
 Danach das Fireface einmal aus- und wieder einstecken. Die Ausgänge
 behalten ihre Namen; „Analog Input 1/2“ ist wieder da, die vier
 Mono-Quellen entfallen.
+
+## Ergebnis des Hardwaretests (2026-12-03, Anwender)
+
+- `ff802-t3-host.sh verify`: `verify PASSED (verify-02)`; Profil nach
+  Ab- und Anstecken übernommen, ohne Neustart der Audiodienste.
+- Sechs Ausgänge unverändert, gespeicherte Lautstärken erhalten.
+- Vier Mono-Quellen, „Analog Input 1/2“ entfernt.
+- Zuordnung durch Aufnahmen über die Quellen bestätigt: Analog Input 9 →
+  `Mic1` → AUX8, 10 → `Mic2` → AUX9, 11 → `Mic3` → AUX10, 12 → `Mic4` →
+  AUX11.
+- Bass nacheinander an Input 9–12, alle vier Quellen gleichzeitig
+  aufgenommen, RMS der zugehörigen Quelle: −25,9 / −74,6 / −90,8 /
+  −75,9 dBFS (Spitze −9,6 / −59,2 / −76,7 / −60,5). Wahrscheinliche Ursache
+  der niedrigen Pegel von 10–12: Inst aus (TS-Klinke nur mit Inst aktiv), siehe
+  [input_stage.md](input_stage.md).
