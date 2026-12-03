@@ -202,6 +202,25 @@ add_test(NAME mixer_init_tool
             ${PROJECT_SOURCE_DIR} $<TARGET_FILE:ff802-mixer-init-sim> ${mi_real}
             ${CMAKE_NM} ${CMAKE_CURRENT_BINARY_DIR}/mi-scratch)
 
+# Input stage tool (Inst of inputs 9..12) with the simulated MIDI backend.
+add_executable(ff802-input-sim
+    ${PROJECT_SOURCE_DIR}/tools/ff802_input.c sim_midi.c)
+target_include_directories(ff802-input-sim PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ff802-input-sim PRIVATE ff802_auto)
+target_compile_definitions(ff802-input-sim PRIVATE
+    FF802_INPUT_SIM=1 FF802_VERSION="${PROJECT_VERSION}")
+set_target_properties(ff802-input-sim PROPERTIES C_EXTENSIONS ON)
+ff802_set_warnings(ff802-input-sim)
+if(TARGET ff802-input)
+    set(in_real $<TARGET_FILE:ff802-input>)
+else()
+    set(in_real "-")
+endif()
+add_test(NAME input_tool
+    COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_input_tool.sh
+            ${PROJECT_SOURCE_DIR} $<TARGET_FILE:ff802-input-sim> ${in_real}
+            ${CMAKE_NM} ${CMAKE_CURRENT_BINARY_DIR}/in-scratch)
+
 # Desktop notification (test doubles for notify-send and busctl) and its
 # decoupling from the system service.
 add_test(NAME auto_notify

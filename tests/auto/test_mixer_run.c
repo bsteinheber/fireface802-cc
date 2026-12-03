@@ -5,6 +5,7 @@
 #include "auto_fixture.h"
 
 #include "fake_midi.h"
+#include "ff802/input_ctl.h"
 #include "ff802/mixer_run.h"
 #include "test_common.h"
 
@@ -450,6 +451,57 @@ static void test_two_passes(void)
     CHECK(strstr(r.detail, "pass 2 skipped") != NULL);
     fx_done(&fx);
 }
+/* A caller's list (ff802-input): exactly these entries, only allowed input
+ * stage writes (Inst 9..12, 0/1); 48 V or any mixer register is refused
+ * before the sequencer is opened. */
+static void test_caller_list(void)
+{
+    fixture fx; fake_midi m; ff802_mixer_result r;
+    fx_init(&fx); fx_ff802_cc(&fx, 19); card1(&fx);
+    ff802_sysfs_dev d = snapshot(&fx);
+    ff802_mixer_entry e;
+    CHECK(ff802_input_inst_entry(10, 1, &e) == 0);
+
+    fake_midi_init(&m, 1, 20);
+    ff802_midi_factory f = fake_midi_factory(&m);
+    ff802_mixer_options o = fast();
+    o.list = &e;
+    o.count = 1;
+    CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_DONE);
+    CHECK(m.n_sent == 1 && r.written == 1 && m.n_connect == 1 && m.n_close == 1);
+    const uint8_t want[12] = { 0xF0, 0x00, 0x20, 0x0D, 0x10, 0x00, 0x01, 0x00, 0x24, 0x48, 0x00, 0xF7 };
+    CHECK_BYTES(m.sent[0], want, 12);
+    CHECK(strstr(r.detail, "1 registers sent to MIDI port 20:1") != NULL);
+
+    /* 48 V of input 10 (0x0908) and a matrix register: refused, nothing opened */
+    const ff802_mixer_entry bad[] = {
+        { 0x0908, 1, 0, FF802_MIXER_INPUT_INST, 10 },
+        { 0x0909, 2, 0, FF802_MIXER_INPUT_INST, 10 },
+        { 0x4009, 0x2666, 1, FF802_MIXER_INPUT_ROUTE, 10 },
+    };
+    for (unsigned b = 0; b < 3u; b++) {
+        fake_midi_init(&m, 1, 20);
+        f = fake_midi_factory(&m);
+        o.list = &bad[b];
+        o.count = 1;
+        CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_REFUSED);
+        CHECK(m.n_open == 0 && m.n_sent == 0);
+        CHECK(strstr(r.detail, "not an allowed input setting") != NULL);
+    }
+    /* an allowed write followed by a forbidden one: the whole list is refused */
+    const ff802_mixer_entry mixed[] = { e, bad[0] };
+    fake_midi_init(&m, 1, 20);
+    f = fake_midi_factory(&m);
+    o.list = mixed;
+    o.count = 2;
+    CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_REFUSED);
+    CHECK(m.n_open == 0 && m.n_sent == 0);
+    /* empty list: refused */
+    o.list = &e;
+    o.count = 0;
+    CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_REFUSED);
+}
+
 int main(void)
 {
     test_dry_run_confirm_settle();
@@ -463,5 +515,6 @@ int main(void)
     test_disabled_and_unavailable();
     test_strings();
     test_two_passes();
+    test_caller_list();
     TEST_EXIT();
 }

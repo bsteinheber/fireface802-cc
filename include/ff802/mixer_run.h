@@ -23,6 +23,7 @@
 
 #include "ff802/auto_sysfs.h"
 #include "ff802/midi_backend.h"
+#include "ff802/mixer_init.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,7 +37,7 @@ extern "C" {
 
 typedef enum ff802_mixer_outcome {
     FF802_MIXER_OFF = 0,        /* mixer-init is not on: nothing done */
-    FF802_MIXER_DONE,           /* all 204 messages passed to ALSA */
+    FF802_MIXER_DONE,           /* all messages passed to ALSA */
     FF802_MIXER_DISABLED_BUILD, /* writes not compiled in: nothing sent */
     FF802_MIXER_UNAVAILABLE,    /* no MIDI backend: nothing sent */
     FF802_MIXER_NO_PORT,        /* card or port did not appear in time */
@@ -73,6 +74,11 @@ typedef struct ff802_mixer_options {
     int      dry_run;
     int    (*confirm)(void *user, const ff802_mixer_result *found);
     void    *confirm_user;
+    /* NULL: the initialisation table (checked, all FF802_MIXER_INIT_COUNT
+     * entries). Otherwise exactly these count entries (1..INIT_COUNT), as
+     * checked by the caller (ff802-input: one Inst/Hi-Z write). */
+    const ff802_mixer_entry *list;
+    unsigned count;
 } ff802_mixer_options;
 
 struct ff802_mixer_result {
@@ -86,7 +92,7 @@ struct ff802_mixer_result {
 
 /* Defaults: FF802_MIXER_TIMEOUT_MS, _POLL_MS, _GAP_MS, _SETTLE_MS, one
  * pass (repeat_ms FF802_MIXER_REPEAT_MS), no
- * dry run, no confirmation. */
+ * dry run, no confirmation, the initialisation table. */
 void ff802_mixer_default_options(ff802_mixer_options *o);
 
 /*

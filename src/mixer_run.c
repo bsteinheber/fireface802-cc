@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <string.h>
 
+#include "ff802/input_ctl.h"
 #include "ff802/mixer_init.h"
 
 static void logf_(FILE *log, const char *fmt, ...)
@@ -47,6 +48,8 @@ void ff802_mixer_default_options(ff802_mixer_options *o)
     o->dry_run = 0;
     o->confirm = NULL;
     o->confirm_user = NULL;
+    o->list = NULL;
+    o->count = 0;
 }
 
 const char *ff802_mixer_outcome_str(ff802_mixer_outcome o)
@@ -118,9 +121,10 @@ static unsigned send_pass(const ff802_midi_factory *f, const ff802_mixer_options
                           ff802_midi_backend *be, FILE *log, unsigned pass,
                           ff802_mixer_result *res, int *err)
 {
-    const ff802_mixer_entry *t = ff802_mixer_init_table();
+    const ff802_mixer_entry *t = o->list;
+    const unsigned cnt = o->count;
     const char *mark = pass > 1u ? "pass 2: " : "";
-    for (unsigned i = 0; i < FF802_MIXER_INIT_COUNT; i++) {
+    for (unsigned i = 0; i < cnt; i++) {
         uint8_t msg[FF802_MIXER_SYSEX_SIZE];
         char label[64];
         ff802_mixer_entry_label(&t[i], label, sizeof label);
@@ -129,15 +133,15 @@ static unsigned send_pass(const ff802_midi_factory *f, const ff802_mixer_options
         if (rc < 0) {
             logf_(log, "mixer: %sFAILED 0x%04X = 0x%04X (%s) [%u/%u]: %s", mark,
                   (unsigned)t[i].addr, (unsigned)t[i].value, label, i + 1u,
-                  FF802_MIXER_INIT_COUNT, err_str(rc));
+                  cnt, err_str(rc));
             *err = rc;
             return i + 1u;
         }
         if (pass == 1u)
             res->written++;
         logf_(log, "mixer: %sset 0x%04X = 0x%04X (%s) [%u/%u]", mark, (unsigned)t[i].addr,
-              (unsigned)t[i].value, label, i + 1u, FF802_MIXER_INIT_COUNT);
-        if (o->gap_ms > 0 && i + 1u < FF802_MIXER_INIT_COUNT)
+              (unsigned)t[i].value, label, i + 1u, cnt);
+        if (o->gap_ms > 0 && i + 1u < cnt)
             f->sleep_ms(f->ctx, o->gap_ms);
     }
     return 0;
@@ -201,30 +205,31 @@ static ff802_mixer_outcome run_open(const char *root, const ff802_sysfs_dev *d,
         return finish(res, FF802_MIXER_NOT_SENT, "cannot connect to MIDI port %d:%d (%s); "
                       "nothing sent", res->client, res->port, err_str(rc));
 
-    const ff802_mixer_entry *t = ff802_mixer_init_table();
+    const ff802_mixer_entry *t = o->list;
+    const unsigned cnt = o->count;
     int err = 0;
     unsigned failed = send_pass(f, o, be, log, 1u, res, &err);
     if (failed)
         return finish(res, FF802_MIXER_INCOMPLETE,
                       "sending register %u of %u (0x%04X) failed (%s); %u written, "
-                      "nothing retried", failed, FF802_MIXER_INIT_COUNT,
+                      "nothing retried", failed, cnt,
                       (unsigned)t[failed - 1u].addr, err_str(err), res->written);
     res->passes_done = 1;
     if (o->passes >= 2u) {
         logf_(log, "mixer: pass 1 of 2 complete; pass 2 (the same %u values) in %u ms.",
-              FF802_MIXER_INIT_COUNT, o->repeat_ms);
+              cnt, o->repeat_ms);
         f->sleep_ms(f->ctx, o->repeat_ms);
         if (!still_same(root, d, res->card, why, sizeof why)) {
             logf_(log, "mixer: pass 2 skipped: %s.", why);
             return finish(res, FF802_MIXER_DONE, "%u registers sent to MIDI port %d:%d "
-                          "'%s' (card %d); pass 2 skipped (%s)", FF802_MIXER_INIT_COUNT,
+                          "'%s' (card %d); pass 2 skipped (%s)", cnt,
                           res->client, res->port, res->port_name, res->card, why);
         }
         failed = send_pass(f, o, be, log, 2u, res, &err);
         if (failed)
             return finish(res, FF802_MIXER_INCOMPLETE,
                           "pass 2: sending register %u of %u (0x%04X) failed (%s); pass 1 "
-                          "complete, nothing retried", failed, FF802_MIXER_INIT_COUNT,
+                          "complete, nothing retried", failed, cnt,
                           (unsigned)t[failed - 1u].addr, err_str(err));
         res->passes_done = 2;
     }
@@ -232,10 +237,10 @@ static ff802_mixer_outcome run_open(const char *root, const ff802_sysfs_dev *d,
         f->sleep_ms(f->ctx, o->settle_ms);
     if (res->passes_done == 2u)
         return finish(res, FF802_MIXER_DONE, "%u registers sent to MIDI port %d:%d '%s' "
-                      "(card %d), twice", FF802_MIXER_INIT_COUNT, res->client, res->port,
+                      "(card %d), twice", cnt, res->client, res->port,
                       res->port_name, res->card);
     return finish(res, FF802_MIXER_DONE, "%u registers sent to MIDI port %d:%d '%s' (card %d)",
-                  FF802_MIXER_INIT_COUNT, res->client, res->port, res->port_name, res->card);
+                  cnt, res->client, res->port, res->port_name, res->card);
 }
 
 ff802_mixer_outcome ff802_mixer_run(const char *sysfs_root,
@@ -260,19 +265,34 @@ ff802_mixer_outcome ff802_mixer_run(const char *sysfs_root,
     if (o.poll_ms == 0)
         o.poll_ms = FF802_MIXER_POLL_MS;
 
-    if (ff802_mixer_init_verify() != 0)
-        return finish(res, FF802_MIXER_REFUSED, "register table check failed; nothing sent");
-    logf_(log, "mixer: configuration %s, %u entries, checksum 0x%08X (verified).",
-          FF802_MIXER_INIT_ID, FF802_MIXER_INIT_COUNT, (unsigned)ff802_mixer_init_checksum());
-    logf_(log, "mixer: entries 1..%u are %s, checksum 0x%08X (verified).",
-          FF802_MIXER_INIT_V4_COUNT, FF802_MIXER_INIT_V4_ID,
-          (unsigned)ff802_mixer_init_v4_checksum());
-    logf_(log, "mixer: entries 1..%u are %s, checksum 0x%08X (verified).",
-          FF802_MIXER_INIT_V3_COUNT, FF802_MIXER_INIT_V3_ID,
-          (unsigned)ff802_mixer_init_v3_checksum());
-    logf_(log, "mixer: entries 1..%u are %s, checksum 0x%08X (verified).",
-          FF802_MIXER_INIT_V2_COUNT, FF802_MIXER_INIT_V2_ID,
-          (unsigned)ff802_mixer_init_v2_checksum());
+    if (o.list != NULL) {
+        /* a caller's list (ff802-input): checked by the caller, logged here */
+        if (o.count == 0 || o.count > FF802_MIXER_INIT_COUNT)
+            return finish(res, FF802_MIXER_REFUSED, "invalid register list; nothing sent");
+        /* only the input stage writes of input_ctl.h (Inst 9..12, 0/1), never 48 V */
+        for (unsigned i = 0; i < o.count; i++)
+            if (!ff802_input_write_allowed(o.list[i].addr, o.list[i].value))
+                return finish(res, FF802_MIXER_REFUSED, "register 0x%04X = 0x%04X is not an "
+                              "allowed input setting; nothing sent",
+                              (unsigned)o.list[i].addr, (unsigned)o.list[i].value);
+        logf_(log, "mixer: %u register write(s) given by the caller.", o.count);
+    } else {
+        if (ff802_mixer_init_verify() != 0)
+            return finish(res, FF802_MIXER_REFUSED, "register table check failed; nothing sent");
+        o.list = ff802_mixer_init_table();
+        o.count = FF802_MIXER_INIT_COUNT;
+        logf_(log, "mixer: configuration %s, %u entries, checksum 0x%08X (verified).",
+              FF802_MIXER_INIT_ID, FF802_MIXER_INIT_COUNT, (unsigned)ff802_mixer_init_checksum());
+        logf_(log, "mixer: entries 1..%u are %s, checksum 0x%08X (verified).",
+              FF802_MIXER_INIT_V4_COUNT, FF802_MIXER_INIT_V4_ID,
+              (unsigned)ff802_mixer_init_v4_checksum());
+        logf_(log, "mixer: entries 1..%u are %s, checksum 0x%08X (verified).",
+              FF802_MIXER_INIT_V3_COUNT, FF802_MIXER_INIT_V3_ID,
+              (unsigned)ff802_mixer_init_v3_checksum());
+        logf_(log, "mixer: entries 1..%u are %s, checksum 0x%08X (verified).",
+              FF802_MIXER_INIT_V2_COUNT, FF802_MIXER_INIT_V2_ID,
+              (unsigned)ff802_mixer_init_v2_checksum());
+    }
     if (f == NULL || f->open == NULL || f->close == NULL || f->sleep_ms == NULL)
         return finish(res, FF802_MIXER_UNAVAILABLE,
                       "no MIDI backend in this program; nothing sent");

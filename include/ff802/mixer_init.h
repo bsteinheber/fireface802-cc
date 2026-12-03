@@ -132,7 +132,9 @@ typedef enum ff802_mixer_kind {
     FF802_MIXER_ROUTE = 0,        /* Playback k -> Hardware Output k */
     FF802_MIXER_OUTPUT_VOLUME,    /* Hardware Output k volume */
     FF802_MIXER_CROSS_OFF,        /* Playback source -> Output channel, off */
-    FF802_MIXER_INPUT_ROUTE       /* hardware input source -> Output channel */
+    FF802_MIXER_INPUT_ROUTE,      /* hardware input source -> Output channel */
+    FF802_MIXER_INPUT_INST        /* front input source: Inst (TS jack), value 0/1;
+                                     never in the table, only ff802-input */
 } ff802_mixer_kind;
 
 typedef struct ff802_mixer_entry {

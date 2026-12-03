@@ -82,3 +82,16 @@ if(TARGET ff802_midi_alsa)
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
     ff802_set_warnings(ff802-mixer-init)
 endif()
+
+# Input stage of the front inputs 9..12 (Inst on/off, one register write
+# at a time, never 48 V). Installed by the ff802-cc-auto package as
+# /usr/bin/ff802-input; sends only in a build with FF802_ENABLE_MIXER_WRITE.
+if(TARGET ff802_midi_alsa)
+    add_executable(ff802-input ff802_input.c)
+    target_link_libraries(ff802-input PRIVATE ff802_auto ff802_midi_alsa)
+    target_compile_definitions(ff802-input PRIVATE FF802_VERSION="${PROJECT_VERSION}")
+    set_target_properties(ff802-input PROPERTIES
+        C_EXTENSIONS ON
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+    ff802_set_warnings(ff802-input)
+endif()

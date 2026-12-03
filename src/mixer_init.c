@@ -257,6 +257,9 @@ void ff802_mixer_entry_label(const ff802_mixer_entry *e, char *buf, size_t size)
     else if (e->kind == FF802_MIXER_INPUT_ROUTE)
         snprintf(buf, size, "Input %u -> %s, 30 %%", (unsigned)e->source,
                  ff802_mixer_output_name(e->channel));
+    else if (e->kind == FF802_MIXER_INPUT_INST)
+        snprintf(buf, size, "Input %u Inst (TS jack), %s", (unsigned)e->source,
+                 e->value ? "on" : "off");
     else if (e->kind == FF802_MIXER_CROSS_OFF)
         snprintf(buf, size, "Playback %u -> %s, off", (unsigned)e->source,
                  ff802_mixer_output_name(e->channel));
