@@ -1,3 +1,30 @@
+ff802-cc-auto (0.3.0~dev1) UNRELEASED; urgency=medium
+
+  * Development build, not released; for the hardware test of the front
+    inputs 9..12.
+  * Mixer initialisation ff802-mixer-init-v5 with 204 register writes
+    (checksum 0xCB67AE61): the 168 writes of ff802-mixer-init-v4 (tested
+    on the unit with 0.2.1) unchanged and first (checksum 0xC43D2879
+    checked as well), then Input 10, 11, 12 (Mic/Inst 10..12) -> Hardware
+    Output 1..12 at 30 % linear (0x2666), like Input 9: direct monitoring
+    of all four front inputs on all twelve outputs. Matrix source indexes
+    9..11 of the formula confirmed for Input 9 (E1, v3/v4); not yet tested
+    on the unit for 10..12. mixer-result: base= is now ff802-mixer-init-v4.
+  * New program /usr/bin/ff802-input: switches Inst (TS jack instead of
+    XLR) of one front input 9..12 on or off, one register write
+    ((input-1) << 8 | 0x09, value 0/1; OSCMix and the FireWire protocol,
+    not yet confirmed on the unit), dry run unless --apply, asks for SEND.
+    Never 48 V phantom power (refused; the send path accepts a caller's
+    list only if every entry is an allowed Inst write), no gain (the gain
+    of inputs 9..12 is set with the front knobs). Nothing is read back.
+    Also as "ff802-cc-auto input list|inst <n> on|off [apply]".
+    Cause found for the level differences of the inputs: without Inst an
+    input uses the XLR socket only (RME user's guide, TotalMix settings).
+  * One pass of the initialisation now takes about 2.1 s (204 messages,
+    10 ms apart); the service still sends it twice, 5 s apart.
+
+ -- Bernhard Steinheber <bernhard@steinheber.info>  Thu, 03 Dec 2026 22:00:00 +0100
+
 ff802-cc-auto (0.2.1) unstable; urgency=medium
 
   * Release v0.5.0 of fireface802-cc (replaces the release candidate

@@ -170,6 +170,27 @@ FF802_AUTO_ROOT=$R sh "$P/ff802-cc-auto-mixer-on" extra > /dev/null 2>&1; rc=$?
 ok "mixer helper with arguments: refused" '[ "$rc" = 2 ] && [ "$(cat "$STATE/mixer-init")" = off ]'
 
 
+# --- input stage (ff802-input through the wrapper) --------------------------------
+printf '#!/bin/sh\necho "input-stub $*" >> "%s"\nexit 0\n' "$T/in.log" > "$T/in-stub"
+chmod +x "$T/in-stub"
+: > "$T/in.log"
+for a in "input list" "input inst 10 on" "input inst 12 off" "input inst 9 on apply"; do
+    # shellcheck disable=SC2086
+    FF802_INPUT=$T/in-stub ctl $a > /dev/null 2>&1 || echo "rc $?" >> "$T/in.log"
+done
+ok "input list|inst: run ff802-input with --list / --inst N on|off [--apply], nothing else" \
+    '[ "$(tr "\n" ";" < "$T/in.log")" = "input-stub --list;input-stub --inst 10 on;input-stub --inst 12 off;input-stub --inst 9 on --apply;" ]'
+: > "$T/in.log"
+for a in "input" "input list extra" "input inst" "input inst 10" "input inst 10 maybe" \
+         "input inst 10 on now" "input inst 10 on apply extra" "input 48v 10 on" "input gain 10 20"; do
+    # shellcheck disable=SC2086
+    FF802_INPUT=$T/in-stub ctl $a > /dev/null 2>&1; rc=$?
+    ok "ff802-cc-auto '$a': usage error, ff802-input not started" '[ "$rc" = 2 ] && [ ! -s "$T/in.log" ]'
+done
+ctl --help > "$T/help.txt" 2>&1
+ok "help names the input commands and that 48 V is never set" \
+    'grep -q "ff802-cc-auto input inst <9..12> on|off \[apply\]" "$T/help.txt" && grep -q "never 48 V" "$T/help.txt"'
+
 # --- invalid states and arguments ------------------------------------------------
 reset; mkdir -p "$STATE"; echo yes > "$STATE/mode"
 rc=$(event)

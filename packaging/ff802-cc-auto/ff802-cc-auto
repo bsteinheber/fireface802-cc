@@ -11,12 +11,17 @@
 #                          mixer initialisation in class-compliant mode:
 #                          on every connection: Playback k -> Output k
 #                          at 0 dB, every other Playback -> Output of
-#                          1..12 off, volumes 0 dB, Input 9 -> Output
+#                          1..12 off, volumes 0 dB, Input 9..12 -> Output
 #                          1..12 at 30 % (on: administrator; off: user)
 #   ff802-cc-auto mixer-init dry-run|apply
 #                          run the mixer initialisation once by hand
 #                          (ff802-mixer-init; dry-run sends nothing, apply
 #                          asks for SEND); independent of on/off
+#   ff802-cc-auto input list
+#   ff802-cc-auto input inst <9..12> on|off [apply]
+#                          Inst (TS jack instead of XLR) of the front
+#                          inputs 9..12, one input at a time (ff802-input;
+#                          without apply a dry run; never 48 V, no gain)
 #
 # "off" only stops Linux from switching the device automatically; it does
 # not change the USB mode of the Fireface (that is "sudo ff802-cc disable"
@@ -32,16 +37,17 @@
 #
 # Test overrides: FF802_AUTO_ROOT (prefix of all paths, no root needed),
 # FF802_AUTO_LIBEXEC (directory of the helper programs), FF802_MIXER_INIT
-# (path of ff802-mixer-init).
+# (path of ff802-mixer-init), FF802_INPUT (path of ff802-input).
 
 set -u
 
 ROOT=${FF802_AUTO_ROOT:-}
 LIBEXEC=${FF802_AUTO_LIBEXEC:-/usr/libexec/ff802-cc}
 MIXER_INIT=${FF802_MIXER_INIT:-/usr/bin/ff802-mixer-init}
+INPUT=${FF802_INPUT:-/usr/bin/ff802-input}
 
 usage() {
-    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -54,13 +60,15 @@ Fireface 802 in class-compliant mode (reconnect, power cycle, boot) sets
   - Playback 1..12 -> Hardware Output 1..12 to 0 dB and
   - the volumes of all twelve Hardware Outputs (Analog 1-8 and the
     headphone outputs Phones 9-12) to 0 dB, and
-  - Input 9 (Mic/Inst 9) -> Hardware Output 1..12 to 30 % (about -10.5 dB),
-overwriting changes made to these 168 values with TotalMix FX or OSCMix.
+  - Input 9..12 (Mic/Inst 9..12) -> Hardware Output 1..12 to 30 % each
+    (about -10.5 dB),
+overwriting changes made to these 204 values with TotalMix FX or OSCMix.
 0 dB on the headphone outputs can be very loud: take headphones off and
 turn amplifiers down before connecting the unit, and set the volume in
-the applications. A signal at Input 9 is heard on all outputs (a
-microphone there can feed back through speakers). Other routings, mute,
-pan, the input gain, Playback 13..30 and Outputs 13..30 are not changed.
+the applications. A signal at Input 9..12 is heard on all outputs (a
+microphone there can feed back through speakers; several loud inputs add
+up). Other routings, mute, pan, the input gain, Inst, 48 V, Playback
+13..30 and Outputs 13..30 are not changed.
 EOF
 }
 
@@ -108,6 +116,22 @@ mixer_status() {
     echo "log: journalctl -t ff802-cc-auto -b | grep mixer"
     return $rc
 }
+
+if [ $# -ge 2 ] && [ "$1" = input ]; then
+    shift
+    case $1 in
+        list) [ $# = 1 ] || usage; exec "$INPUT" --list ;;
+        inst)
+            [ $# = 3 ] || [ $# = 4 ] || usage
+            case $3 in on|off) ;; *) usage ;; esac
+            if [ $# = 4 ]; then
+                [ "$4" = apply ] || usage
+                exec "$INPUT" --inst "$2" "$3" --apply
+            fi
+            exec "$INPUT" --inst "$2" "$3" ;;
+        *) usage ;;
+    esac
+fi
 
 case $# in
     1)

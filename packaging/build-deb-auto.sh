@@ -3,12 +3,14 @@
 #
 # Usage: packaging/build-deb-auto.sh <output dir> [<version override>]
 #
-# Builds ff802-cc-autoswitch and ff802-mixer-init in <output dir>/.build-auto
+# Builds ff802-cc-autoswitch, ff802-mixer-init and ff802-input in
+# <output dir>/.build-auto
 # as a Release build with FF802_ENABLE_USB_WRITE=ON (the installed service
 # must be able to write). The programs are compiled, stripped and copied,
 # never executed: building or checking the package sends nothing to any device.
 # Version and SOURCE_DATE_EPOCH come from packaging/ff802-cc-auto/changelog.
-# The mixer initialisation (ff802-cc-autoswitch and ff802-mixer-init) is
+# The mixer initialisation (ff802-cc-autoswitch, ff802-mixer-init) and the
+# input stage tool (ff802-input) are
 # built with the ALSA sequencer backend and FF802_ENABLE_MIXER_WRITE=ON:
 # this package build is the one place where the production write gate is
 # opened (the CMake default stays OFF; the hardware test programs B.2/B.3
@@ -46,10 +48,10 @@ cmake -S "$SRC" -B "$B" -DCMAKE_BUILD_TYPE=Release -DFF802_WERROR=ON \
       -DFF802_BUILD_MIXER_B2=OFF -DFF802_BUILD_MIXER_B3=OFF \
       > "$B.configure.log" 2>&1 ||
     { cat "$B.configure.log" >&2; exit 1; }
-cmake --build "$B" --target ff802-cc-autoswitch ff802-mixer-init -j > "$B.build.log" 2>&1 ||
+cmake --build "$B" --target ff802-cc-autoswitch ff802-mixer-init ff802-input -j > "$B.build.log" 2>&1 ||
     { cat "$B.build.log" >&2; exit 1; }
 # the package needs the mixer backend with its write path (nm, nothing executed)
-for p in ff802-cc-autoswitch ff802-mixer-init; do
+for p in ff802-cc-autoswitch ff802-mixer-init ff802-input; do
     nm -D --undefined-only "$B/$p" | grep -q ' snd_seq_connect_to' ||
         { echo "build-deb-auto: $p lacks the ALSA sequencer write path (libasound2-dev missing?)" >&2; exit 1; }
 done
@@ -70,6 +72,8 @@ put 0755 "$B/ff802-cc-autoswitch"           $LX/ff802-cc-autoswitch
 strip --strip-unneeded "$STAGE/$LX/ff802-cc-autoswitch"
 put 0755 "$B/ff802-mixer-init"              usr/bin/ff802-mixer-init
 strip --strip-unneeded "$STAGE/usr/bin/ff802-mixer-init"
+put 0755 "$B/ff802-input"                   usr/bin/ff802-input
+strip --strip-unneeded "$STAGE/usr/bin/ff802-input"
 put 0755 "$PKGSRC/ff802-cc-auto-on"         $LX/ff802-cc-auto-on
 put 0755 "$PKGSRC/ff802-cc-auto-off"        $LX/ff802-cc-auto-off
 put 0755 "$PKGSRC/ff802-cc-auto-mixer-on"   $LX/ff802-cc-auto-mixer-on

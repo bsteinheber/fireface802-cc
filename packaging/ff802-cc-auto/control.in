@@ -26,9 +26,13 @@ Description: automatic class-compliant mode for the RME Fireface 802
  ff802-cc-auto mixer-init on sets, on every connection in class-compliant
  mode, the 12 x 12 matrix of Playback 1..12 -> Hardware Output 1..12
  (Playback k -> Output k at 0 dB, all 132 other combinations off) and the volumes
- of the twelve hardware outputs to 0 dB, and Input 9 (Mic/Inst 9) to all
- twelve outputs at 30 % linear, through the ALSA sequencer (MIDI port 2
- of the unit): 168 register writes (ff802-mixer-init-v4, the 38 of v3
- unchanged first). Other input routings, Playback/Outputs 13..30 and the
- input gain are not changed. ff802-mixer-init --dry-run|--apply runs
- the same initialisation once by hand.
+ of the twelve hardware outputs to 0 dB, and the front inputs 9..12
+ (Mic/Inst) to all twelve outputs at 30 % linear each (direct monitoring),
+ through the ALSA sequencer (MIDI port 2 of the unit): 204 register writes
+ (ff802-mixer-init-v5, the 168 of v4 unchanged first). The line inputs
+ 1..8, Playback/Outputs 13..30, the input gain, Inst and 48 V are not
+ changed. ff802-mixer-init --dry-run|--apply runs the same initialisation
+ once by hand.
+ .
+ ff802-input switches Inst (TS jack instead of XLR) of one front input
+ 9..12 on or off, as a dry run unless --apply; it never switches 48 V.

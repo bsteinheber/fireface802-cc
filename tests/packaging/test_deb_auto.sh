@@ -53,16 +53,19 @@ calls() { cat "$TW/calls.log" 2>/dev/null; }
 # --- build -----------------------------------------------------------------------
 DEB=$(sh "$SRC/packaging/build-deb-auto.sh" "$T/deb" 2> "$T/build.err")
 DEB2=$(sh "$SRC/packaging/build-deb-auto.sh" "$T/deb2" 2>> "$T/build.err")
-ok "package builds" '[ -f "$DEB" ] && [ "${DEB##*/}" = "ff802-cc-auto_0.2.1_${ARCH}.deb" ]'
+ok "package builds" '[ -f "$DEB" ] && [ "${DEB##*/}" = "ff802-cc-auto_0.3.0~dev1_${ARCH}.deb" ]'
 [ -f "$DEB" ] || { cat "$T/build.err"; exit 1; }
 ok "build is reproducible (identical bytes in another directory)" 'cmp -s "$DEB" "$DEB2"'
 ok "19: building the package called no tripwire (nothing executed, no system access)" '[ -z "$(calls)" ]'
 ok "19: the build script never executes the program (only compiles, strips, copies it)" \
     '[ "$(grep -n "ff802-cc-autoswitch" "$SRC/packaging/build-deb-auto.sh" | grep -v "^[0-9]*:#" |
-          grep -vE "^[0-9]+:cmake --build .* --target ff802-cc-autoswitch |^[0-9]+:put 0755 |^[0-9]+:strip --strip-unneeded |^[0-9]+:nm -D --undefined-only |^[0-9]+:for p in ff802-cc-autoswitch ff802-mixer-init; do$" | wc -l)" = 0 ]'
+          grep -vE "^[0-9]+:cmake --build .* --target ff802-cc-autoswitch |^[0-9]+:put 0755 |^[0-9]+:strip --strip-unneeded |^[0-9]+:nm -D --undefined-only |^[0-9]+:for p in ff802-cc-autoswitch ff802-mixer-init ff802-input; do$" | wc -l)" = 0 ]'
+ok "19: the build script never executes ff802-input (only compiles, strips, copies it)" \
+    '[ "$(grep -n "ff802-input" "$SRC/packaging/build-deb-auto.sh" | grep -v "^[0-9]*:#" |
+          grep -vE "^[0-9]+:cmake --build .* ff802-input -j |^[0-9]+:put 0755 |^[0-9]+:strip --strip-unneeded |^[0-9]+:for p in ff802-cc-autoswitch ff802-mixer-init ff802-input; do$" | wc -l)" = 0 ]'
 ok "19: the build script never executes ff802-mixer-init either (only compiles, strips, copies it)" \
     '[ "$(grep -n "ff802-mixer-init" "$SRC/packaging/build-deb-auto.sh" | grep -v "^[0-9]*:#" |
-          grep -vE "^[0-9]+:cmake --build .* ff802-mixer-init -j |^[0-9]+:put 0755 |^[0-9]+:strip --strip-unneeded |^[0-9]+:for p in ff802-cc-autoswitch ff802-mixer-init; do$" | wc -l)" = 0 ]'
+          grep -vE "^[0-9]+:cmake --build .* ff802-mixer-init ff802-input -j |^[0-9]+:put 0755 |^[0-9]+:strip --strip-unneeded |^[0-9]+:for p in ff802-cc-autoswitch ff802-mixer-init ff802-input; do$" | wc -l)" = 0 ]'
 
 dpkg-deb -c "$DEB" | awk '{ print $1, $2, $6, $7, $8 }' | sed 's/ *$//' | sort > "$T/contents.txt"
 cat > "$T/contents.expected.in" <<'EOF'
@@ -70,6 +73,7 @@ drwxr-xr-x root/root ./
 drwxr-xr-x root/root ./usr/
 drwxr-xr-x root/root ./usr/bin/
 -rwxr-xr-x root/root ./usr/bin/ff802-cc-auto
+-rwxr-xr-x root/root ./usr/bin/ff802-input
 -rwxr-xr-x root/root ./usr/bin/ff802-mixer-init
 drwxr-xr-x root/root ./usr/lib/
 drwxr-xr-x root/root ./usr/lib/systemd/
@@ -153,6 +157,14 @@ ok "packaged ff802-mixer-init: same write path, no USB, no rawmidi/control/PCM, 
     'mhas snd_seq_open && mhas snd_seq_connect_to && mhas snd_seq_event_output_direct &&
      mnone_of libusb_init libusb_open snd_rawmidi_open snd_ctl_open snd_ctl_elem_write snd_pcm_open &&
      ! grep -aq "SIMULATED" "$MI"'
+IP=$X/usr/bin/ff802-input
+isyms=$(nm -D --undefined-only "$IP" | awk '{ print $2 }' | sed 's/@.*//')
+ihas() { printf '%s\n' "$isyms" | grep -qx "$1"; }
+inone_of() { for s in "$@"; do ihas "$s" && return 1; done; return 0; }
+ok "packaged ff802-input: same write path, no USB, no rawmidi/control/PCM, not the simulation" \
+    'ihas snd_seq_open && ihas snd_seq_connect_to && ihas snd_seq_event_output_direct &&
+     inone_of libusb_init libusb_open snd_rawmidi_open snd_ctl_open snd_ctl_elem_write snd_pcm_open &&
+     ! grep -aq "SIMULATED" "$IP" && grep -aq "never switches 48 V" "$IP"'
 ok "package contains no hardware test program (B.2-B.4, D1, D3, E1)" \
     '[ -z "$(find "$X" -name "ff802-mixer-[bde][0-9]*")" ]'
 ok "packaged program is the installed build, not the simulation" \
@@ -259,7 +271,7 @@ ok "packaged notification texts: success without reconnecting, reconnect only as
      ! grep -q "after the switch you will be asked to reconnect" "$X/usr/libexec/ff802-cc/ff802-cc-auto-on" &&
      grep -q "port is reset automatically; no further reconnecting is needed" "$X/usr/libexec/ff802-cc/ff802-cc-auto-on"'
 ok "control: name, version, architecture, dependencies, off after installation" \
-    'grep -qx "Package: ff802-cc-auto" "$X/DEBIAN/control" && grep -qx "Version: 0.2.1" "$X/DEBIAN/control" &&
+    'grep -qx "Package: ff802-cc-auto" "$X/DEBIAN/control" && grep -qx "Version: 0.3.0~dev1" "$X/DEBIAN/control" &&
      grep -qx "Architecture: $ARCH" "$X/DEBIAN/control" &&
      grep -qx "Depends: libc6 (>= 2.34), libusb-1.0-0 (>= 2:1.0.22), libasound2t64 (>= 1.2.10), systemd, udev" "$X/DEBIAN/control" &&
      grep -q "The automation is off after installation" "$X/DEBIAN/control"'
@@ -315,7 +327,7 @@ FF802_AUTO_ROOT=$R sh "$R/usr/libexec/ff802-cc/ff802-cc-auto-mixer-on" > "$T/mon
 ok "installed mixer helper writes only the mixer-init state" \
     '[ "$(cat "$R/var/lib/ff802-cc-auto/mixer-init")" = on ] && [ "$(cat "$R/var/lib/ff802-cc-auto/mode")" = on ] &&
      [ "$(ls "$R/var/lib/ff802-cc-auto" | tr "\n" " ")" = "mixer-init mode " ]'
-DEBUP=$(sh "$SRC/packaging/build-deb-auto.sh" "$T/deb-up" 0.2.2~dev1 2>> "$T/build.err")
+DEBUP=$(sh "$SRC/packaging/build-deb-auto.sh" "$T/deb-up" 0.3.0~dev2 2>> "$T/build.err")
 rc=$(run upgrade.txt dpkg_r -i "$DEBUP")
 ok "upgrade keeps the automation state (on) and the mixer-init state (on) and reports them" \
     '[ "$rc" = 0 ] && [ "$(cat "$R/var/lib/ff802-cc-auto/mode")" = on ] && [ "$(cat "$R/var/lib/ff802-cc-auto/mixer-init")" = on ] &&
