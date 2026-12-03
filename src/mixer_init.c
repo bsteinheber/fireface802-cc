@@ -6,6 +6,7 @@
 #define R(k, a) { a, FF802_MIXER_ROUTE_0DB, k, FF802_MIXER_ROUTE, k }
 #define V(k, a) { a, FF802_MIXER_OUTVOL_0DB, k, FF802_MIXER_OUTPUT_VOLUME, 0 }
 #define I(k, a) { a, FF802_MIXER_INPUT9_LEVEL, k, FF802_MIXER_INPUT_ROUTE, FF802_MIXER_INPUT9 }
+#define N(n, k, a) { a, FF802_MIXER_INPUT_LEVEL, k, FF802_MIXER_INPUT_ROUTE, n }
 
 /*
  * The complete list, written out: no address is computed at run time.
@@ -62,6 +63,18 @@ static const ff802_mixer_entry TABLE[FF802_MIXER_INIT_COUNT] = {
     X(1, 12, 0x42E0), X(2, 12, 0x42E1), X(3, 12, 0x42E2), X(4, 12, 0x42E3),
     X(5, 12, 0x42E4), X(6, 12, 0x42E5), X(7, 12, 0x42E6), X(8, 12, 0x42E7),
     X(9, 12, 0x42E8), X(10, 12, 0x42E9), X(11, 12, 0x42EA),
+    /* v5: Input 10 (Mic/Inst 10) -> Output 1..12 at 30 % linear */
+    N(10, 1, 0x4009), N(10, 2, 0x4049), N(10, 3, 0x4089), N(10, 4, 0x40C9),
+    N(10, 5, 0x4109), N(10, 6, 0x4149), N(10, 7, 0x4189), N(10, 8, 0x41C9),
+    N(10, 9, 0x4209), N(10, 10, 0x4249), N(10, 11, 0x4289), N(10, 12, 0x42C9),
+    /* v5: Input 11 (Mic/Inst 11) -> Output 1..12 at 30 % linear */
+    N(11, 1, 0x400A), N(11, 2, 0x404A), N(11, 3, 0x408A), N(11, 4, 0x40CA),
+    N(11, 5, 0x410A), N(11, 6, 0x414A), N(11, 7, 0x418A), N(11, 8, 0x41CA),
+    N(11, 9, 0x420A), N(11, 10, 0x424A), N(11, 11, 0x428A), N(11, 12, 0x42CA),
+    /* v5: Input 12 (Mic/Inst 12) -> Output 1..12 at 30 % linear */
+    N(12, 1, 0x400B), N(12, 2, 0x404B), N(12, 3, 0x408B), N(12, 4, 0x40CB),
+    N(12, 5, 0x410B), N(12, 6, 0x414B), N(12, 7, 0x418B), N(12, 8, 0x41CB),
+    N(12, 9, 0x420B), N(12, 10, 0x424B), N(12, 11, 0x428B), N(12, 12, 0x42CB),
 };
 
 const ff802_mixer_entry *ff802_mixer_init_table(void)
@@ -88,6 +101,11 @@ static uint32_t fnv(size_t n)
 uint32_t ff802_mixer_init_checksum(void)
 {
     return fnv(FF802_MIXER_INIT_COUNT);
+}
+
+uint32_t ff802_mixer_init_v4_checksum(void)
+{
+    return fnv(FF802_MIXER_INIT_V4_COUNT);
 }
 
 uint32_t ff802_mixer_init_v3_checksum(void)
@@ -134,7 +152,7 @@ static int in_cross(unsigned p, unsigned o)
 }
 
 /*
- * The order of entries 39..168: by output o = 1..12, then playback
+ * The order of entries 39..168 (v4): by output o = 1..12, then playback
  * p = 1..12, without p == o and without the two of entries 1..2.
  * Advances (*p, *o) to the next pair; *o is 13 after the last.
  */
@@ -161,6 +179,7 @@ int ff802_mixer_init_verify(void)
     next_cross(&np, &no);                     /* the first pair: (2, 1) */
     if (ff802_mixer_init_v2_checksum() != FF802_MIXER_INIT_V2_CHECKSUM ||
         ff802_mixer_init_v3_checksum() != FF802_MIXER_INIT_V3_CHECKSUM ||
+        ff802_mixer_init_v4_checksum() != FF802_MIXER_INIT_V4_CHECKSUM ||
         ff802_mixer_init_checksum() != FF802_MIXER_INIT_CHECKSUM)
         return -1;
     for (unsigned i = 0; i < FF802_MIXER_INIT_COUNT; i++) {
@@ -169,6 +188,14 @@ int ff802_mixer_init_verify(void)
             unsigned p = CROSS[i][0], o = CROSS[i][1];
             if (e->kind != FF802_MIXER_CROSS_OFF || e->source != p || e->channel != o ||
                 e->addr != ff802_mixer_matrix_addr(p, o) || e->value != FF802_MIXER_ROUTE_OFF)
+                return -1;
+            continue;
+        }
+        if (i >= FF802_MIXER_INIT_V4_COUNT) {          /* v5: Input 10..12 -> Output k */
+            unsigned n = FF802_MIXER_INPUT_FIRST_EXTRA + (i - FF802_MIXER_INIT_V4_COUNT) / FF802_MIXER_CHANNELS;
+            unsigned k = (i - FF802_MIXER_INIT_V4_COUNT) % FF802_MIXER_CHANNELS + 1u;
+            if (e->kind != FF802_MIXER_INPUT_ROUTE || e->source != n || e->channel != k ||
+                e->addr != ff802_mixer_input_addr(n, k) || e->value != FF802_MIXER_INPUT_LEVEL)
                 return -1;
             continue;
         }

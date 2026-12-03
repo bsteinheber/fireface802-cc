@@ -259,18 +259,19 @@ ok "M1: mixer init off by default: CC event opens no MIDI, writes no mixer resul
 
 reset_root; mode off; mixer on; ccdev 19
 rc=$(event)
-ok "M2: mixer init on, automation off: 168 SysEx messages to port 20:1 twice (two passes), exit 0, no USB access" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 336 ] && [ "$(usb_calls)" = 0 ] &&
+ok "M2: mixer init on, automation off: 204 SysEx messages to port 20:1 twice (two passes), exit 0, no USB access" \
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 408 ] && [ "$(usb_calls)" = 0 ] &&
      grep -qx "seq connect 20:1" "$MIDI" && [ "$(mres outcome)" = done ] &&
-     [ "$(mres written)" = 168/168 ] && [ "$(mres card)" = 1 ] &&
-     [ "$(mres config)" = ff802-mixer-init-v4 ] && [ "$(mres entries)" = 168 ] &&
-     [ "$(mres checksum)" = 0xC43D2879 ] && [ "$(mres base)" = ff802-mixer-init-v3 ] &&
-     [ "$(mres base_entries)" = 38 ] && [ "$(mres base_checksum)" = 0xEC858A44 ] &&
-     grep -qx "mixer: configuration ff802-mixer-init-v4, 168 entries, checksum 0xC43D2879 (verified)." "$T/journal.txt" &&
+     [ "$(mres written)" = 204/204 ] && [ "$(mres card)" = 1 ] &&
+     [ "$(mres config)" = ff802-mixer-init-v5 ] && [ "$(mres entries)" = 204 ] &&
+     [ "$(mres checksum)" = 0xCB67AE61 ] && [ "$(mres base)" = ff802-mixer-init-v4 ] &&
+     [ "$(mres base_entries)" = 168 ] && [ "$(mres base_checksum)" = 0xC43D2879 ] &&
+     grep -qx "mixer: configuration ff802-mixer-init-v5, 204 entries, checksum 0xCB67AE61 (verified)." "$T/journal.txt" &&
+     grep -qx "mixer: entries 1..168 are ff802-mixer-init-v4, checksum 0xC43D2879 (verified)." "$T/journal.txt" &&
      grep -qx "mixer: entries 1..38 are ff802-mixer-init-v3, checksum 0xEC858A44 (verified)." "$T/journal.txt" &&
      grep -qx "mixer: entries 1..26 are ff802-mixer-init-v2, checksum 0xC97A359C (verified)." "$T/journal.txt" &&
      [ "$(mres midi_port)" = "20:1 Fireface 802 (24047128) Port 2" ] && [ ! -e "$RUN/mixer-event" ]'
-ok "M2: order: the v3 part (crossed off, routings, volumes, Input 9), then the 130 other crossed routings off" \
+ok "M2: order: the v3 part (crossed off, routings, volumes, Input 9), the 130 other crossed routings off, then Input 10..12" \
     '[ "$(nth_sysex 1)" = "sysex F0 00 20 0D 10 00 00 00 00 11 04 F7" ] &&
      [ "$(nth_sysex 2)" = "sysex F0 00 20 0D 10 00 00 00 04 13 04 F7" ] &&
      [ "$(nth_sysex 3)" = "sysex F0 00 20 0D 10 00 00 20 02 01 0C F7" ] &&
@@ -283,32 +284,34 @@ ok "M2: order: the v3 part (crossed off, routings, volumes, Input 9), then the 1
      [ "$(nth_sysex 39)" = "sysex F0 00 20 0D 10 00 00 00 04 01 04 F7" ] &&
      [ "$(nth_sysex 149)" = "sysex F0 00 20 0D 10 00 00 00 08 15 04 F7" ] &&
      [ "$(nth_sysex 168)" = "sysex F0 00 20 0D 10 00 00 00 28 17 04 F7" ] &&
+     [ "$(nth_sysex 169)" = "sysex F0 00 20 0D 10 00 66 4C 24 00 0C F7" ] &&
+     [ "$(nth_sysex 204)" = "sysex F0 00 20 0D 10 00 66 4C 2C 16 0C F7" ] &&
      [ "$(tr "\n" ";" < "$MIDI" | sed "s/sysex F0[^;]*;//g")" = "seq open;seq list;seq connect 20:1;seq close;" ]'
 ok "M2: one journal line per register, last-result stays cc-active" \
-    '[ "$(grep -c "^mixer: set 0x" "$T/journal.txt")" = 168 ] &&
-     grep -q "^mixer: set 0x4228 = 0x9000 (Playback 9 -> Phones 9, 0 dB) \[11/168\]$" "$T/journal.txt" &&
-     grep -q "^mixer: set 0x2900 = 0x0000 (Output Phones 12 volume, 0 dB) \[26/168\]$" "$T/journal.txt" &&
-     grep -q "^mixer: set 0x4088 = 0x2666 (Input 9 -> Analog 3, 30 %) \[29/168\]$" "$T/journal.txt" &&
+    '[ "$(grep -c "^mixer: set 0x" "$T/journal.txt")" = 204 ] &&
+     grep -q "^mixer: set 0x4228 = 0x9000 (Playback 9 -> Phones 9, 0 dB) \[11/204\]$" "$T/journal.txt" &&
+     grep -q "^mixer: set 0x2900 = 0x0000 (Output Phones 12 volume, 0 dB) \[26/204\]$" "$T/journal.txt" &&
+     grep -q "^mixer: set 0x4088 = 0x2666 (Input 9 -> Analog 3, 30 %) \[29/204\]$" "$T/journal.txt" &&
      [ "$(outcome)" = cc-active ] && grep -q "mixer initialisation: done" "$RUN/last-result"'
 ok "M2: the service sends the whole list twice: pass 2 after the pause, marked in the journal, result 'twice'" \
-    '[ "$(grep -c "^mixer: pass 2: set 0x" "$T/journal.txt")" = 168 ] &&
-     grep -qx "mixer: pass 1 of 2 complete; pass 2 (the same 168 values) in 20 ms." "$T/journal.txt" &&
-     grep -q "^mixer: pass 2: set 0x4228 = 0x9000 (Playback 9 -> Phones 9, 0 dB) \[11/168\]$" "$T/journal.txt" &&
-     [ "$(grep "^sysex F0" "$MIDI" | head -n 168)" = "$(grep "^sysex F0" "$MIDI" | tail -n 168)" ] &&
-     [ "$(mres written)" = 168/168 ] && grep -q "^detail=168 registers sent to MIDI port 20:1 .*, twice$" "$RUN/mixer-result" &&
+    '[ "$(grep -c "^mixer: pass 2: set 0x" "$T/journal.txt")" = 204 ] &&
+     grep -qx "mixer: pass 1 of 2 complete; pass 2 (the same 204 values) in 20 ms." "$T/journal.txt" &&
+     grep -q "^mixer: pass 2: set 0x4228 = 0x9000 (Playback 9 -> Phones 9, 0 dB) \[11/204\]$" "$T/journal.txt" &&
+     [ "$(grep "^sysex F0" "$MIDI" | head -n 204)" = "$(grep "^sysex F0" "$MIDI" | tail -n 204)" ] &&
+     [ "$(mres written)" = 204/204 ] && grep -q "^detail=204 registers sent to MIDI port 20:1 .*, twice$" "$RUN/mixer-result" &&
      [ "$(tr "\n" ";" < "$MIDI" | grep -o "seq connect" | wc -l)" = 1 ]'
 
 rc=$(event)
 ok "M3: a repeated add event of the same connection initialises again (same values), exit 0" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 672 ] && [ "$(nth_sysex 337)" = "$(nth_sysex 1)" ] && [ "$(nth_sysex 169)" = "$(nth_sysex 1)" ]'
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 816 ] && [ "$(nth_sysex 409)" = "$(nth_sysex 1)" ] && [ "$(nth_sysex 205)" = "$(nth_sysex 1)" ]'
 unplug; ccdev 20 24
 rc=$(event)
 ok "M3: new connection, client number changed (24): found by card, initialised" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 1008 ] && grep -qx "seq connect 24:1" "$MIDI"'
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 1224 ] && grep -qx "seq connect 24:1" "$MIDI"'
 unplug; ccdev 19
 rc=$(event)
 ok "M4: reused device number (19 again): the initialisation is never suppressed" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 1344 ] && [ "$(mres devnum)" = 19 ] && [ "$(mres outcome)" = done ]'
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 1632 ] && [ "$(mres devnum)" = 19 ] && [ "$(mres outcome)" = done ]'
 
 reset_root; mode on; mixer on; prop 18
 rc=$(event)
@@ -317,14 +320,14 @@ ok "M5: proprietary mode: only the switch, no MIDI access" \
 unplug; ccdev 19
 rc=$(event)
 ok "M5: after the switch, reconnected in CC mode: cc-active event and mixer done, kept apart" \
-    '[ "$rc" = 0 ] && [ "$(kind)" = cc-active ] && [ "$(sysex)" = 336 ] && [ ! -e "$RUN/mixer-event" ] &&
+    '[ "$rc" = 0 ] && [ "$(kind)" = cc-active ] && [ "$(sysex)" = 408 ] && [ ! -e "$RUN/mixer-event" ] &&
      [ "$(mres outcome)" = done ]'
 
 reset_root; mixer on; cc 19
 rc=$(event)
 ok "M6: no sound card within the timeout: exit 3, no-port, sequencer never opened, mixer-failed event" \
     '[ "$rc" = 3 ] && [ "$(midi_calls)" = 0 ] && [ "$(mres outcome)" = no-port ] &&
-     [ "$(mkind)" = mixer-failed ] && grep -q "^detail=.*no sound card with MIDI device.*(0 of 168 registers)" "$RUN/mixer-event" &&
+     [ "$(mkind)" = mixer-failed ] && grep -q "^detail=.*no sound card with MIDI device.*(0 of 204 registers)" "$RUN/mixer-event" &&
      [ ! -e "$RUN/event" ] && [ "$(outcome)" = cc-active ]'
 sndcard
 rc=$(event)
@@ -342,15 +345,15 @@ done
 reset_root; mixer on; ccdev 19
 rc=$(event FF802_SIM_SEQ_SEND_ERR_AT=7)
 ok "M9: sending fails at register 7: exit 4, incomplete, 6 sent, nothing retried" \
-    '[ "$rc" = 4 ] && [ "$(sysex)" = 6 ] && [ "$(mres outcome)" = incomplete ] && [ "$(mres written)" = 6/168 ] &&
-     [ "$(grep -c "^sysex FAILED" "$MIDI")" = 1 ] && grep -q "(6 of 168 registers)" "$RUN/mixer-event" &&
+    '[ "$rc" = 4 ] && [ "$(sysex)" = 6 ] && [ "$(mres outcome)" = incomplete ] && [ "$(mres written)" = 6/204 ] &&
+     [ "$(grep -c "^sysex FAILED" "$MIDI")" = 1 ] && grep -q "(6 of 204 registers)" "$RUN/mixer-event" &&
      grep -q "seq close" "$MIDI"'
 
 reset_root; mixer on; ccdev 19
-rc=$(event FF802_SIM_SEQ_SEND_ERR_AT=175)
+rc=$(event FF802_SIM_SEQ_SEND_ERR_AT=211)
 ok "M9: sending fails in pass 2 (register 7 again): exit 4, incomplete, pass 1 complete, nothing retried" \
-    '[ "$rc" = 4 ] && [ "$(sysex)" = 174 ] && [ "$(mres outcome)" = incomplete ] && [ "$(mres written)" = 168/168 ] &&
-     grep -q "pass 2: sending register 7 of 168 (0x4124) failed" "$RUN/mixer-result" &&
+    '[ "$rc" = 4 ] && [ "$(sysex)" = 210 ] && [ "$(mres outcome)" = incomplete ] && [ "$(mres written)" = 204/204 ] &&
+     grep -q "pass 2: sending register 7 of 204 (0x4124) failed" "$RUN/mixer-result" &&
      grep -q "^mixer: pass 2: FAILED 0x4124" "$T/journal.txt" && [ "$(mkind)" = mixer-failed ]'
 
 reset_root; mixer on; ccdev 19
@@ -359,7 +362,7 @@ gone=$!
 rc=$(event FF802_SIM_MIXER_REPEAT_MS=2000)
 wait "$gone"
 ok "M19: unit gone during the pause: pass 2 skipped, pass 1 counts, done, exit 0" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 168 ] && [ "$(mres outcome)" = done ] &&
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 204 ] && [ "$(mres outcome)" = done ] &&
      grep -q "^mixer: pass 2 skipped: " "$T/journal.txt" && grep -q "pass 2 skipped" "$RUN/mixer-result"'
 
 reset_root; mixer on; ccdev 19
@@ -389,11 +392,11 @@ for i in 1 2 3 4 5; do
     pids="$pids $!"
 done
 for p in $pids; do wait "$p"; done
-ok "M13: five simultaneous events: serialised, each a complete block of 2 x 168, all exit 0" \
-    '[ "$(sysex)" = 1680 ] && [ "$(cat "$T"/mrc.* | sort -u)" = 0 ] &&
-     [ "$(tr "\n" ";" < "$MIDI" | sed -e "s/sysex F0[^;]*;/S/g" | sed "s/seq open;seq list;seq connect 20:1;SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSseq close;//g")" = "" ]'
+ok "M13: five simultaneous events: serialised, each a complete block of 2 x 204, all exit 0" \
+    '[ "$(sysex)" = 2040 ] && [ "$(cat "$T"/mrc.* | sort -u)" = 0 ] &&
+     [ "$(tr "\n" ";" < "$MIDI" | sed -e "s/sysex F0[^;]*;/S/g" | sed "s/seq open;seq list;seq connect 20:1;SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSseq close;//g")" = "" ]'
 
-# all 168 messages, written out (independent shell computation, as in
+# all 204 messages, written out (independent shell computation, as in
 # test_mixer_init_tool.sh)
 EXPECTED_ALL="F0 00 20 0D 10 00 00 00 00 11 04 F7
 F0 00 20 0D 10 00 00 00 04 13 04 F7
@@ -562,40 +565,76 @@ F0 00 20 0D 10 00 00 00 18 17 04 F7
 F0 00 20 0D 10 00 00 00 1C 17 0C F7
 F0 00 20 0D 10 00 00 00 20 17 0C F7
 F0 00 20 0D 10 00 00 00 24 17 04 F7
-F0 00 20 0D 10 00 00 00 28 17 04 F7"
+F0 00 20 0D 10 00 00 00 28 17 04 F7
+F0 00 20 0D 10 00 66 4C 24 00 0C F7
+F0 00 20 0D 10 00 66 4C 24 02 04 F7
+F0 00 20 0D 10 00 66 4C 24 04 04 F7
+F0 00 20 0D 10 00 66 4C 24 06 0C F7
+F0 00 20 0D 10 00 66 4C 24 08 04 F7
+F0 00 20 0D 10 00 66 4C 24 0A 0C F7
+F0 00 20 0D 10 00 66 4C 24 0C 0C F7
+F0 00 20 0D 10 00 66 4C 24 0E 04 F7
+F0 00 20 0D 10 00 66 4C 24 10 04 F7
+F0 00 20 0D 10 00 66 4C 24 12 0C F7
+F0 00 20 0D 10 00 66 4C 24 14 0C F7
+F0 00 20 0D 10 00 66 4C 24 16 04 F7
+F0 00 20 0D 10 00 66 4C 28 00 0C F7
+F0 00 20 0D 10 00 66 4C 28 02 04 F7
+F0 00 20 0D 10 00 66 4C 28 04 04 F7
+F0 00 20 0D 10 00 66 4C 28 06 0C F7
+F0 00 20 0D 10 00 66 4C 28 08 04 F7
+F0 00 20 0D 10 00 66 4C 28 0A 0C F7
+F0 00 20 0D 10 00 66 4C 28 0C 0C F7
+F0 00 20 0D 10 00 66 4C 28 0E 04 F7
+F0 00 20 0D 10 00 66 4C 28 10 04 F7
+F0 00 20 0D 10 00 66 4C 28 12 0C F7
+F0 00 20 0D 10 00 66 4C 28 14 0C F7
+F0 00 20 0D 10 00 66 4C 28 16 04 F7
+F0 00 20 0D 10 00 66 4C 2C 00 04 F7
+F0 00 20 0D 10 00 66 4C 2C 02 0C F7
+F0 00 20 0D 10 00 66 4C 2C 04 0C F7
+F0 00 20 0D 10 00 66 4C 2C 06 04 F7
+F0 00 20 0D 10 00 66 4C 2C 08 0C F7
+F0 00 20 0D 10 00 66 4C 2C 0A 04 F7
+F0 00 20 0D 10 00 66 4C 2C 0C 04 F7
+F0 00 20 0D 10 00 66 4C 2C 0E 0C F7
+F0 00 20 0D 10 00 66 4C 2C 10 0C F7
+F0 00 20 0D 10 00 66 4C 2C 12 04 F7
+F0 00 20 0D 10 00 66 4C 2C 14 04 F7
+F0 00 20 0D 10 00 66 4C 2C 16 0C F7"
 sent_all() { grep '^sysex F0' "$MIDI" | sed 's/^sysex //'; }
 EXPECTED_TWICE=$(printf '%s\n%s' "$EXPECTED_ALL" "$EXPECTED_ALL")
 
 reset_root; mixer on; ccdev 19
 rc=$(event)
-ok "M14: service sends exactly the 168 expected messages, byte for byte, in order, twice" \
+ok "M14: service sends exactly the 204 expected messages, byte for byte, in order, twice" \
     '[ "$rc" = 0 ] && [ "$(sent_all)" = "$EXPECTED_TWICE" ]'
 
 reset_root; mixer on; ccdev 19
 rc=$(event FF802_SIM_SEQ_PORTS_AFTER=2 FF802_SIM_MIXER_TIMEOUT_MS=1000)
-ok "M15: MIDI port appears late (after two polls): waited for, then the 168 messages" \
-    '[ "$rc" = 0 ] && [ "$(grep -c "^seq list" "$MIDI")" = 3 ] && [ "$(sysex)" = 336 ] && [ "$(mres outcome)" = done ]'
+ok "M15: MIDI port appears late (after two polls): waited for, then the 204 messages" \
+    '[ "$rc" = 0 ] && [ "$(grep -c "^seq list" "$MIDI")" = 3 ] && [ "$(sysex)" = 408 ] && [ "$(mres outcome)" = done ]'
 reset_root; mixer on; cc 19
 ( sleep 0.4; mkdir -p "$DEVS/$PORT/$PORT:1.0/sound/card1/midiC1D0"; seqports 20 ) &
 late=$!
 rc=$(event FF802_SIM_MIXER_TIMEOUT_MS=3000)
 wait "$late"
 ok "M15: sound card appears late (after the udev event): waited for, then initialised" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 336 ] && grep -q "^mixer: sound card 1 for $PORT (after [1-9][0-9]* ms)" "$T/journal.txt"'
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 408 ] && grep -q "^mixer: sound card 1 for $PORT (after [1-9][0-9]* ms)" "$T/journal.txt"'
 
 reset_root; mixer on; ccdev 19
 rc=$(event)
 rm -rf -- "${RUN:?}"; mkdir -p "$RUN"          # reboot: /run empty, unit still connected
 rc2=$(event)                                  # udev coldplug "add" at boot
 ok "M16: reboot with the unit connected (coldplug add): initialised again, state of the run dir rebuilt" \
-    '[ "$rc" = 0 ] && [ "$rc2" = 0 ] && [ "$(sysex)" = 672 ] && [ "$(mres outcome)" = done ] && [ "$(outcome)" = cc-active ]'
+    '[ "$rc" = 0 ] && [ "$rc2" = 0 ] && [ "$(sysex)" = 816 ] && [ "$(mres outcome)" = done ] && [ "$(outcome)" = cc-active ]'
 reset_root; mixer on; mode on; prop 18
 rc=$(event)
 rm -rf -- "${RUN:?}"; mkdir -p "$RUN"          # reboot before reconnecting
 unplug; ccdev 19
 rc2=$(event)
 ok "M16: switched, then reboot instead of reconnect: CC at boot is initialised (no pending needed)" \
-    '[ "$rc" = 0 ] && [ "$(writes)" = 1 ] && [ "$rc2" = 0 ] && [ "$(sysex)" = 336 ] && [ ! -e "$RUN/event" ]'
+    '[ "$rc" = 0 ] && [ "$(writes)" = 1 ] && [ "$rc2" = 0 ] && [ "$(sysex)" = 408 ] && [ ! -e "$RUN/event" ]'
 
 reset_root; mode on; mixer off; prop 18
 rc=$(event); unplug; ccdev 19; rc2=$(event)
@@ -612,7 +651,7 @@ rc=$(service "$inst")
 ok "M18: stale event (unit reconnected, devnum 19 -> 20): nothing for the stale event, no MIDI access" \
     '[ "$rc" = 3 ] && [ "$(midi_calls)" = 0 ]'
 rc=$(event)
-ok "M18: the event of the new connection initialises" '[ "$rc" = 0 ] && [ "$(sysex)" = 336 ] && [ "$(mres devnum)" = 20 ]'
+ok "M18: the event of the new connection initialises" '[ "$rc" = 0 ] && [ "$(sysex)" = 408 ] && [ "$(mres devnum)" = 20 ]'
 
 reset_root; mixer on; ccdev 19
 before=$(cd "$R" && find . | sort)
@@ -621,7 +660,7 @@ FF802_AUTO_ROOT=$R "$SIM" --mixer-status > "$T/mstatus2.txt" 2>&1; rc2=$?
 ok "status and mixer-status are read only and report the mixer initialisation" \
     '[ "$rc1" = 0 ] && [ "$rc2" = 0 ] && [ "$(cd "$R" && find . | sort)" = "$before" ] &&
      [ "$(midi_calls)" = 0 ] && grep -q "^mixer init: on" "$T/mstatus.txt" &&
-     grep -q "sets the ff802-mixer-init-v4 registers on the next connection event" "$T/mstatus.txt" &&
+     grep -q "sets the ff802-mixer-init-v5 registers on the next connection event" "$T/mstatus.txt" &&
      grep -q "^mixer writes in this build: enabled" "$T/mstatus2.txt" &&
      grep -q "are set to 0 dB" "$T/mstatus2.txt"'
 
@@ -652,10 +691,10 @@ ok "P1: journal: command sent, reset triggered, re-enumerated in CC mode; no not
      [ "$(jl "reconnect")" = 0 ]'
 mixer on; sndcard; seqports 20
 rc=$(event)
-ok "P1: the new connection (own instance, devnum 19): cc-active confirmation, pending cleared, 168 registers" \
+ok "P1: the new connection (own instance, devnum 19): cc-active confirmation, pending cleared, 204 registers" \
     '[ "$rc" = 0 ] && [ "$(outcome)" = cc-active ] && [ "$(kind)" = cc-active ] && [ ! -f "$RUN/pending" ] &&
-     [ "$(sysex)" = 336 ] && [ "$(mres outcome)" = done ] && [ "$(mres devnum)" = 19 ] &&
-     [ "$(mres checksum)" = 0xC43D2879 ] && [ "$(mres base_checksum)" = 0xEC858A44 ] && [ "$(writes)" = 1 ] && [ "$(resets)" = 1 ]'
+     [ "$(sysex)" = 408 ] && [ "$(mres outcome)" = done ] && [ "$(mres devnum)" = 19 ] &&
+     [ "$(mres checksum)" = 0xCB67AE61 ] && [ "$(mres base_checksum)" = 0xC43D2879 ] && [ "$(writes)" = 1 ] && [ "$(resets)" = 1 ]'
 
 reset_root; : > "$T/journal.txt"; mode on; prop 18; hubport
 rc=$(event FF802_SIM_REENUM=none)
@@ -725,7 +764,7 @@ cc_inst="$PORT:003:019"       # the event of the re-enumerated device, while the
 wait $p1; wait $p2
 ok "P8: CC event during the reset waits for the lock, then confirms and initialises; no deadlock" \
     '[ "$(cat "$T/rc.enable")" = 0 ] && [ "$(cat "$T/rc.cc")" = 0 ] && [ "$(kind)" = cc-active ] &&
-     [ "$(sysex)" = 336 ] && [ "$(mres devnum)" = 19 ] &&
+     [ "$(sysex)" = 408 ] && [ "$(mres devnum)" = 19 ] &&
      [ "$(sed -n "s/^Result: \([a-z-]*\):.*/\1/p" "$T/journal.txt" | tr "\n" ";")" = "switched;cc-active;" ]'
 
 # --- guards against unintended use ------------------------------------------------

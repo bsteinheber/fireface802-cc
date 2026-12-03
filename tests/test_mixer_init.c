@@ -26,7 +26,7 @@ static const uint16_t MEASURED[][2] = {
     { 0x4088, 0x2666 },
 };
 
-/* The complete expected list in send order (v3). */
+/* The complete expected list in send order (v5). */
 static const uint16_t EXPECTED[FF802_MIXER_INIT_COUNT][2] = {
     { 0x4220, 0x0000 }, { 0x4261, 0x0000 },
     { 0x4020, 0x9000 }, { 0x4061, 0x9000 }, { 0x40A2, 0x9000 }, { 0x40E3, 0x9000 },
@@ -72,6 +72,16 @@ static const uint16_t EXPECTED[FF802_MIXER_INIT_COUNT][2] = {
     { 0x42E1, 0x0000 }, { 0x42E2, 0x0000 }, { 0x42E3, 0x0000 }, { 0x42E4, 0x0000 },
     { 0x42E5, 0x0000 }, { 0x42E6, 0x0000 }, { 0x42E7, 0x0000 }, { 0x42E8, 0x0000 },
     { 0x42E9, 0x0000 }, { 0x42EA, 0x0000 },
+    /* v5: Input 10, 11, 12 -> Output 1..12 at 30 % (computed in the shell) */
+    { 0x4009, 0x2666 }, { 0x4049, 0x2666 }, { 0x4089, 0x2666 }, { 0x40C9, 0x2666 },
+    { 0x4109, 0x2666 }, { 0x4149, 0x2666 }, { 0x4189, 0x2666 }, { 0x41C9, 0x2666 },
+    { 0x4209, 0x2666 }, { 0x4249, 0x2666 }, { 0x4289, 0x2666 }, { 0x42C9, 0x2666 },
+    { 0x400A, 0x2666 }, { 0x404A, 0x2666 }, { 0x408A, 0x2666 }, { 0x40CA, 0x2666 },
+    { 0x410A, 0x2666 }, { 0x414A, 0x2666 }, { 0x418A, 0x2666 }, { 0x41CA, 0x2666 },
+    { 0x420A, 0x2666 }, { 0x424A, 0x2666 }, { 0x428A, 0x2666 }, { 0x42CA, 0x2666 },
+    { 0x400B, 0x2666 }, { 0x404B, 0x2666 }, { 0x408B, 0x2666 }, { 0x40CB, 0x2666 },
+    { 0x410B, 0x2666 }, { 0x414B, 0x2666 }, { 0x418B, 0x2666 }, { 0x41CB, 0x2666 },
+    { 0x420B, 0x2666 }, { 0x424B, 0x2666 }, { 0x428B, 0x2666 }, { 0x42CB, 0x2666 },
 };
 
 /* The v2 list (0.2.0~dev3/dev4, tested on the unit), literally. */
@@ -115,19 +125,25 @@ static void test_table(void)
     const ff802_mixer_entry *t = ff802_mixer_init_table();
     CHECK(t != NULL);
     CHECK(ff802_mixer_init_verify() == 0);
-    CHECK_EQ_U32(FF802_MIXER_INIT_COUNT, 168u);
+    CHECK_EQ_U32(FF802_MIXER_INIT_COUNT, 204u);
+    CHECK_EQ_U32(FF802_MIXER_INIT_V4_COUNT, 168u);
+    CHECK_EQ_U32(FF802_MIXER_INPUT_EXTRA_COUNT, 36u);
     CHECK_EQ_U32(FF802_MIXER_INIT_V3_COUNT, 38u);
     CHECK_EQ_U32(FF802_MIXER_INIT_V2_COUNT, 26u);
     CHECK_EQ_U32(FF802_MIXER_INPUT9_COUNT, 12u);
     CHECK_EQ_U32(FF802_MIXER_CROSS_COUNT, 2u);
     CHECK_EQ_U32(FF802_MIXER_CROSS_EXTRA_COUNT, 130u);
     CHECK_EQ_U32(FF802_MIXER_PLAYBACK_MATRIX, 144u);
-    CHECK(strcmp(FF802_MIXER_INIT_ID, "ff802-mixer-init-v4") == 0);
+    CHECK(strcmp(FF802_MIXER_INIT_ID, "ff802-mixer-init-v5") == 0);
+    CHECK(strcmp(FF802_MIXER_INIT_V4_ID, "ff802-mixer-init-v4") == 0);
     CHECK(strcmp(FF802_MIXER_INIT_V3_ID, "ff802-mixer-init-v3") == 0);
     CHECK(strcmp(FF802_MIXER_INIT_V2_ID, "ff802-mixer-init-v2") == 0);
     /* checksums: of the module, of the constants, and recomputed from literals */
     CHECK_EQ_U32(ff802_mixer_init_checksum(), FF802_MIXER_INIT_CHECKSUM);
-    CHECK_EQ_U32(FF802_MIXER_INIT_CHECKSUM, 0xC43D2879u);
+    CHECK_EQ_U32(FF802_MIXER_INIT_CHECKSUM, 0xCB67AE61u);
+    CHECK_EQ_U32(fnv_pairs(EXPECTED, 204u), 0xCB67AE61u);
+    CHECK_EQ_U32(ff802_mixer_init_v4_checksum(), FF802_MIXER_INIT_V4_CHECKSUM);
+    CHECK_EQ_U32(FF802_MIXER_INIT_V4_CHECKSUM, 0xC43D2879u);
     CHECK_EQ_U32(fnv_pairs(EXPECTED, 168u), 0xC43D2879u);
     CHECK_EQ_U32(ff802_mixer_init_v3_checksum(), FF802_MIXER_INIT_V3_CHECKSUM);
     CHECK_EQ_U32(FF802_MIXER_INIT_V3_CHECKSUM, 0xEC858A44u);
@@ -157,7 +173,7 @@ static void test_table(void)
     }
     /* 39..168: crossed playback routings, off, by output then playback */
     unsigned prev = 0;
-    for (unsigned i = 38u; i < FF802_MIXER_INIT_COUNT; i++) {
+    for (unsigned i = 38u; i < FF802_MIXER_INIT_V4_COUNT; i++) {
         CHECK(t[i].kind == FF802_MIXER_CROSS_OFF && t[i].value == 0x0000u);
         CHECK(t[i].source != t[i].channel);
         CHECK_EQ_U32(t[i].addr, ff802_mixer_matrix_addr(t[i].source, t[i].channel));
@@ -165,6 +181,54 @@ static void test_table(void)
         CHECK(key > prev);                    /* strictly ordered, so no repetition */
         prev = key;
     }
+    /* 169..204: Input 10, 11, 12 -> Output 1..12, by input then output */
+    for (unsigned i = 168u; i < FF802_MIXER_INIT_COUNT; i++) {
+        unsigned n = 10u + (i - 168u) / 12u, k = (i - 168u) % 12u + 1u;
+        CHECK(t[i].kind == FF802_MIXER_INPUT_ROUTE && t[i].source == n && t[i].channel == k &&
+              t[i].value == 0x2666u);
+    }
+}
+
+/*
+ * Direct monitoring of all four front inputs (v5): Input 9..12 -> each of
+ * the twelve outputs exactly once at 30 %, the same value on both outputs
+ * of every pair (mono), and no other hardware input routed.
+ */
+static void test_inputs_9_to_12(void)
+{
+    const ff802_mixer_entry *t = ff802_mixer_init_table();
+    unsigned seen[13][13];
+    memset(seen, 0, sizeof seen);
+    for (unsigned i = 0; i < FF802_MIXER_INIT_COUNT; i++) {
+        if (t[i].kind != FF802_MIXER_INPUT_ROUTE)
+            continue;
+        unsigned n = t[i].source, k = t[i].channel;
+        CHECK(n >= 9u && n <= 12u && k >= 1u && k <= 12u);
+        if (n < 9u || n > 12u || k < 1u || k > 12u)
+            continue;
+        CHECK_EQ_U32(t[i].addr, 0x4000u | ((k - 1u) << 6) | (n - 1u));
+        CHECK_EQ_U32(ff802_mixer_input_addr(n, k), t[i].addr);
+        CHECK_EQ_U32(t[i].value, 0x2666u);
+        seen[n][k]++;
+    }
+    for (unsigned n = 9; n <= 12u; n++)
+        for (unsigned k = 1; k <= 12u; k++)
+            CHECK_EQ_U32(seen[n][k], 1u);
+    for (unsigned i = 168u; i + 1u < FF802_MIXER_INIT_COUNT; i += 2u)
+        CHECK_EQ_U32(t[i].value, t[i + 1u].value);       /* mono: L and R alike */
+    /* the source indexes of Mic/Inst 10..12 are 9..11 (8 line inputs, then 4 mic) */
+    CHECK_EQ_U32(ff802_mixer_input_addr(10, 1), 0x4009u);
+    CHECK_EQ_U32(ff802_mixer_input_addr(11, 9), 0x420Au);
+    CHECK_EQ_U32(ff802_mixer_input_addr(12, 12), 0x42CBu);
+}
+
+/* Entries 1..168 are exactly the v4 list (tested on the unit, 0.2.1). */
+static void test_v4_unchanged(void)
+{
+    CHECK_EQ_U32(ff802_mixer_init_v4_checksum(), 0xC43D2879u);
+    const ff802_mixer_entry *t = ff802_mixer_init_table();
+    for (unsigned i = 0; i < 168u; i++)
+        CHECK(t[i].kind != FF802_MIXER_INPUT_ROUTE || t[i].source == 9u);
 }
 
 /* Entries 1..38 are exactly the v3 list (tested on the unit, dev6). */
@@ -327,7 +391,7 @@ static void test_formulas(void)
     CHECK_EQ_U32(ff802_mixer_outvol_addr(13), 0);
 }
 
-/* Nothing outside the 168 approved writes can be in the list. */
+/* Nothing outside the 204 approved writes can be in the list. */
 static void test_nothing_else(void)
 {
     const ff802_mixer_entry *t = ff802_mixer_init_table();
@@ -337,8 +401,10 @@ static void test_nothing_else(void)
         0x402C, 0x406D, 0x4320, 0x4333,           /* playback 13, 14; output 13 */
         0x403D, 0x42FD, 0x401E, 0x401F,           /* playback 30; between inputs and playback */
         0x4000, 0x4041, 0x4200, 0x4241,           /* inputs 1, 2 -> outputs */
-        0x4007, 0x4009, 0x4087, 0x4089, 0x4308,   /* inputs 8, 10; Input 9 -> output 13 */
+        0x4007, 0x400C, 0x4087, 0x408C, 0x4308,   /* inputs 8, 13; Input 9 -> output 13 */
+        0x430B, 0x401D,                           /* Input 12 -> output 13; input 30 */
         0x0807, 0x0808, 0x0809,                   /* Input 9 gain, 48 V, Hi-Z */
+        0x0908, 0x0909, 0x0A08, 0x0A09, 0x0B08, 0x0B09, /* 48 V, Inst of 10..12 */
         0x1E01, 0x1E02, 0x2601, 0x2602,           /* pan, mute */
         0x2A00, 0x2B00,                           /* outputs 13, 14 */
     };
@@ -353,9 +419,10 @@ static void test_nothing_else(void)
             CHECK((t[i].addr & 0xF800u) == 0x4000u);
             CHECK(out < 12u);
             if (t[i].kind == FF802_MIXER_INPUT_ROUTE) {
-                CHECK(src == 8u);                 /* Mic/Inst 9 only */
+                CHECK(src >= 8u && src <= 11u);   /* Mic/Inst 9..12 only */
                 CHECK_EQ_U32(t[i].value, 0x2666u);
                 CHECK(i >= 26u);                  /* after the whole v2 part */
+                CHECK(src == 8u || i >= 168u);    /* 10..12 only after the v4 part */
                 input++;
                 continue;
             }
@@ -375,7 +442,7 @@ static void test_nothing_else(void)
         }
     }
     CHECK_EQ_U32(cross, 132u);
-    CHECK_EQ_U32(input, 12u);
+    CHECK_EQ_U32(input, 48u);
 }
 
 static void test_sysex(void)
@@ -414,7 +481,17 @@ static void test_sysex(void)
         { 0xF0, 0x00, 0x20, 0x0D, 0x10, 0x00, 0x00, 0x00, 0x08, 0x15, 0x04, 0xF7 };
     CHECK(ff802_rme_sysex_reg(0x42A2, 0x0000, out) == FF802_OK);
     CHECK_BYTES(out, PB3_PH11_OFF, 12);
-    CHECK(ff802_mixer_init_message(168, out) == FF802_ERR_ADDR_RANGE);
+    CHECK(ff802_mixer_init_message(203, out) == FF802_OK);
+    CHECK(ff802_mixer_init_message(204, out) == FF802_ERR_ADDR_RANGE);
+    /* Input 10 -> Analog 1 and Input 12 -> Phones 12 at 0x2666 (shell computation) */
+    static const uint8_t IN10_AN1[12] =
+        { 0xF0, 0x00, 0x20, 0x0D, 0x10, 0x00, 0x66, 0x4C, 0x24, 0x00, 0x0C, 0xF7 };
+    static const uint8_t IN12_PH12[12] =
+        { 0xF0, 0x00, 0x20, 0x0D, 0x10, 0x00, 0x66, 0x4C, 0x2C, 0x16, 0x0C, 0xF7 };
+    CHECK(ff802_mixer_init_message(168, out) == FF802_OK);
+    CHECK_BYTES(out, IN10_AN1, 12);
+    CHECK(ff802_mixer_init_message(203, out) == FF802_OK);
+    CHECK_BYTES(out, IN12_PH12, 12);
 
     CHECK(ff802_rme_sysex_reg(0x4020, 0x9000, out) == FF802_OK);
     CHECK_BYTES(out, PB1_AN1, 12);
@@ -487,6 +564,12 @@ static void test_labels(void)
     CHECK(strcmp(buf, "Playback 2 -> Analog 1, off") == 0);
     ff802_mixer_entry_label(&t[167], buf, sizeof buf);
     CHECK(strcmp(buf, "Playback 11 -> Phones 12, off") == 0);
+    ff802_mixer_entry_label(&t[168], buf, sizeof buf);
+    CHECK(strcmp(buf, "Input 10 -> Analog 1, 30 %") == 0);
+    ff802_mixer_entry_label(&t[191], buf, sizeof buf);
+    CHECK(strcmp(buf, "Input 11 -> Phones 12, 30 %") == 0);
+    ff802_mixer_entry_label(&t[203], buf, sizeof buf);
+    CHECK(strcmp(buf, "Input 12 -> Phones 12, 30 %") == 0);
     CHECK(strcmp(ff802_mixer_output_name(0), "?") == 0);
     CHECK(strcmp(ff802_mixer_output_name(8), "Analog 8") == 0);
     ff802_mixer_entry_label(NULL, buf, sizeof buf);
@@ -498,6 +581,8 @@ int main(void)
     test_table();
     test_v2_unchanged();
     test_v3_unchanged();
+    test_v4_unchanged();
+    test_inputs_9_to_12();
     test_playback_matrix();
     test_input9();
     test_former_24_unchanged();

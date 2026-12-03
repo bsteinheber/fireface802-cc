@@ -140,8 +140,8 @@ ok "mixer-init status and status report it as on" \
     'grep -q "^mixer init: on" "$T/ms1.txt" && grep -q "are set to 0 dB" "$T/ms1.txt" &&
      grep -q "^mixer init: on" "$T/s1.txt" && grep -q "^automation: off" "$T/s1.txt"'
 echo 20 > "$DEVS/$PORT/devnum"; rc=$(cc_event)
-ok "mixer-init on: the next CC connection sets the 168 registers (automation off)" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 336 ] && [ "$(writes)" = 0 ]'
+ok "mixer-init on: the next CC connection sets the 204 registers (automation off)" \
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 408 ] && [ "$(writes)" = 0 ]'
 ctl mixer-init status > "$T/ms2.txt" 2>&1
 ok "mixer-init status shows the last initialisation" \
     'grep -q "^last mixer initialisation:" "$T/ms2.txt" && grep -q "outcome=done" "$T/ms2.txt"'
@@ -150,7 +150,7 @@ ctl mixer-init off > "$T/moff.txt" 2>&1; rc=$?
 echo 21 > "$DEVS/$PORT/devnum"; rc2=$(cc_event)
 ok "mixer-init off: 'off', explains that the current settings stay; next connection: mixer untouched" \
     '[ "$rc" = 0 ] && [ "$(cat "$STATE/mixer-init")" = off ] && grep -q "current mixer settings of the unit are not changed" "$T/moff.txt" &&
-     [ "$rc2" = 0 ] && [ "$(sysex)" = 336 ]'
+     [ "$rc2" = 0 ] && [ "$(sysex)" = 408 ]'
 
 for a in "mixer-init" "mixer-init yes" "mixer-init on extra" "mixer on" "status mixer-init"; do
     # shellcheck disable=SC2086
@@ -168,6 +168,7 @@ ok "mixer-init dry-run/apply: run ff802-mixer-init by hand (apply after the warn
      [ "$(cat "$STATE/mixer-init")" = off ]'
 FF802_AUTO_ROOT=$R sh "$P/ff802-cc-auto-mixer-on" extra > /dev/null 2>&1; rc=$?
 ok "mixer helper with arguments: refused" '[ "$rc" = 2 ] && [ "$(cat "$STATE/mixer-init")" = off ]'
+
 
 # --- invalid states and arguments ------------------------------------------------
 reset; mkdir -p "$STATE"; echo yes > "$STATE/mode"

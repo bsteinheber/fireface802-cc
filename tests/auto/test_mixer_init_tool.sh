@@ -1,7 +1,7 @@
 #!/bin/sh
 # Manual mixer initialisation (ff802-mixer-init), without hardware:
 #  - the simulation build (simulated MIDI backend, fake sysfs below a
-#    private root): --list, --dry-run, --apply with the 168 messages byte
+#    private root): --list, --dry-run, --apply with the 204 messages byte
 #    for byte and in order, confirmation, unit selection, lock, all
 #    failures;
 #  - the real program: only --help, --version, --list and usage errors
@@ -45,7 +45,7 @@ unset FF802_SIM_SEQ_OPEN_ERR FF802_SIM_SEQ_LIST_ERR FF802_SIM_SEQ_CONNECT_ERR \
       FF802_SIM_SEQ_SEND_ERR_AT FF802_SIM_MIXER_WRITE FF802_SIM_MIXER_TIMEOUT_MS \
       FF802_SIM_SEQ_PORTS_AFTER
 
-# The 168 messages, written out (computed with an independent shell
+# The 204 messages, written out (computed with an independent shell
 # implementation of the parity and 7-bit split, not with the C codec).
 EXPECTED="F0 00 20 0D 10 00 00 00 00 11 04 F7
 F0 00 20 0D 10 00 00 00 04 13 04 F7
@@ -214,7 +214,43 @@ F0 00 20 0D 10 00 00 00 18 17 04 F7
 F0 00 20 0D 10 00 00 00 1C 17 0C F7
 F0 00 20 0D 10 00 00 00 20 17 0C F7
 F0 00 20 0D 10 00 00 00 24 17 04 F7
-F0 00 20 0D 10 00 00 00 28 17 04 F7"
+F0 00 20 0D 10 00 00 00 28 17 04 F7
+F0 00 20 0D 10 00 66 4C 24 00 0C F7
+F0 00 20 0D 10 00 66 4C 24 02 04 F7
+F0 00 20 0D 10 00 66 4C 24 04 04 F7
+F0 00 20 0D 10 00 66 4C 24 06 0C F7
+F0 00 20 0D 10 00 66 4C 24 08 04 F7
+F0 00 20 0D 10 00 66 4C 24 0A 0C F7
+F0 00 20 0D 10 00 66 4C 24 0C 0C F7
+F0 00 20 0D 10 00 66 4C 24 0E 04 F7
+F0 00 20 0D 10 00 66 4C 24 10 04 F7
+F0 00 20 0D 10 00 66 4C 24 12 0C F7
+F0 00 20 0D 10 00 66 4C 24 14 0C F7
+F0 00 20 0D 10 00 66 4C 24 16 04 F7
+F0 00 20 0D 10 00 66 4C 28 00 0C F7
+F0 00 20 0D 10 00 66 4C 28 02 04 F7
+F0 00 20 0D 10 00 66 4C 28 04 04 F7
+F0 00 20 0D 10 00 66 4C 28 06 0C F7
+F0 00 20 0D 10 00 66 4C 28 08 04 F7
+F0 00 20 0D 10 00 66 4C 28 0A 0C F7
+F0 00 20 0D 10 00 66 4C 28 0C 0C F7
+F0 00 20 0D 10 00 66 4C 28 0E 04 F7
+F0 00 20 0D 10 00 66 4C 28 10 04 F7
+F0 00 20 0D 10 00 66 4C 28 12 0C F7
+F0 00 20 0D 10 00 66 4C 28 14 0C F7
+F0 00 20 0D 10 00 66 4C 28 16 04 F7
+F0 00 20 0D 10 00 66 4C 2C 00 04 F7
+F0 00 20 0D 10 00 66 4C 2C 02 0C F7
+F0 00 20 0D 10 00 66 4C 2C 04 0C F7
+F0 00 20 0D 10 00 66 4C 2C 06 04 F7
+F0 00 20 0D 10 00 66 4C 2C 08 0C F7
+F0 00 20 0D 10 00 66 4C 2C 0A 04 F7
+F0 00 20 0D 10 00 66 4C 2C 0C 04 F7
+F0 00 20 0D 10 00 66 4C 2C 0E 0C F7
+F0 00 20 0D 10 00 66 4C 2C 10 0C F7
+F0 00 20 0D 10 00 66 4C 2C 12 04 F7
+F0 00 20 0D 10 00 66 4C 2C 14 04 F7
+F0 00 20 0D 10 00 66 4C 2C 16 0C F7"
 
 dev() { # dev <name> <vid> <pid> <devnum>
     d=$DEVS/$1; mkdir -p "$d"
@@ -248,15 +284,16 @@ sent_list() { grep '^sysex F0' "$MIDI" | sed 's/^sysex //'; }
 # --- the table -------------------------------------------------------------------------
 reset
 rc=$(mi "" --list)
-ok "--list: 168 messages, the expected bytes in order, no device access" \
-    '[ "$rc" = 0 ] && [ "$(grep -cE "^ +[0-9]+  0x" "$T/out.txt")" = 168 ] &&
+ok "--list: 204 messages, the expected bytes in order, no device access" \
+    '[ "$rc" = 0 ] && [ "$(grep -cE "^ +[0-9]+  0x" "$T/out.txt")" = 204 ] &&
      [ "$(grep -E "^ +[0-9]+  0x" "$T/out.txt" | sed "s/.*\(F0 .*F7\)$/\1/")" = "$EXPECTED" ] &&
-     grep -qx "configuration ff802-mixer-init-v4, 168 entries, checksum 0xC43D2879" "$T/out.txt" &&
+     grep -qx "configuration ff802-mixer-init-v5, 204 entries, checksum 0xCB67AE61" "$T/out.txt" &&
+     grep -qx "entries 1..168 unchanged from ff802-mixer-init-v4, checksum 0xC43D2879" "$T/out.txt" &&
      grep -qx "entries 1..38 unchanged from ff802-mixer-init-v3, checksum 0xEC858A44" "$T/out.txt" &&
      grep -qx "entries 1..26 unchanged from ff802-mixer-init-v2, checksum 0xC97A359C" "$T/out.txt" &&
      [ ! -e "$MIDI" ]'
-ok "--list: v3 part (crossed off, routings, volumes, Input 9), then the 130 other crossed routings off" \
-    '[ "$(grep -E "^ +[0-9]+  0x" "$T/out.txt" | awk "{ print \$2 \"=\" \$4 }" | tr "\n" " ")" = "0x4220=0x0000 0x4261=0x0000 0x4020=0x9000 0x4061=0x9000 0x40A2=0x9000 0x40E3=0x9000 0x4124=0x9000 0x4165=0x9000 0x41A6=0x9000 0x41E7=0x9000 0x4228=0x9000 0x4269=0x9000 0x42AA=0x9000 0x42EB=0x9000 0x1E00=0x0000 0x1F00=0x0000 0x2000=0x0000 0x2100=0x0000 0x2200=0x0000 0x2300=0x0000 0x2400=0x0000 0x2500=0x0000 0x2600=0x0000 0x2700=0x0000 0x2800=0x0000 0x2900=0x0000 0x4008=0x2666 0x4048=0x2666 0x4088=0x2666 0x40C8=0x2666 0x4108=0x2666 0x4148=0x2666 0x4188=0x2666 0x41C8=0x2666 0x4208=0x2666 0x4248=0x2666 0x4288=0x2666 0x42C8=0x2666 0x4021=0x0000 0x4022=0x0000 0x4023=0x0000 0x4024=0x0000 0x4025=0x0000 0x4026=0x0000 0x4027=0x0000 0x4028=0x0000 0x4029=0x0000 0x402A=0x0000 0x402B=0x0000 0x4060=0x0000 0x4062=0x0000 0x4063=0x0000 0x4064=0x0000 0x4065=0x0000 0x4066=0x0000 0x4067=0x0000 0x4068=0x0000 0x4069=0x0000 0x406A=0x0000 0x406B=0x0000 0x40A0=0x0000 0x40A1=0x0000 0x40A3=0x0000 0x40A4=0x0000 0x40A5=0x0000 0x40A6=0x0000 0x40A7=0x0000 0x40A8=0x0000 0x40A9=0x0000 0x40AA=0x0000 0x40AB=0x0000 0x40E0=0x0000 0x40E1=0x0000 0x40E2=0x0000 0x40E4=0x0000 0x40E5=0x0000 0x40E6=0x0000 0x40E7=0x0000 0x40E8=0x0000 0x40E9=0x0000 0x40EA=0x0000 0x40EB=0x0000 0x4120=0x0000 0x4121=0x0000 0x4122=0x0000 0x4123=0x0000 0x4125=0x0000 0x4126=0x0000 0x4127=0x0000 0x4128=0x0000 0x4129=0x0000 0x412A=0x0000 0x412B=0x0000 0x4160=0x0000 0x4161=0x0000 0x4162=0x0000 0x4163=0x0000 0x4164=0x0000 0x4166=0x0000 0x4167=0x0000 0x4168=0x0000 0x4169=0x0000 0x416A=0x0000 0x416B=0x0000 0x41A0=0x0000 0x41A1=0x0000 0x41A2=0x0000 0x41A3=0x0000 0x41A4=0x0000 0x41A5=0x0000 0x41A7=0x0000 0x41A8=0x0000 0x41A9=0x0000 0x41AA=0x0000 0x41AB=0x0000 0x41E0=0x0000 0x41E1=0x0000 0x41E2=0x0000 0x41E3=0x0000 0x41E4=0x0000 0x41E5=0x0000 0x41E6=0x0000 0x41E8=0x0000 0x41E9=0x0000 0x41EA=0x0000 0x41EB=0x0000 0x4221=0x0000 0x4222=0x0000 0x4223=0x0000 0x4224=0x0000 0x4225=0x0000 0x4226=0x0000 0x4227=0x0000 0x4229=0x0000 0x422A=0x0000 0x422B=0x0000 0x4260=0x0000 0x4262=0x0000 0x4263=0x0000 0x4264=0x0000 0x4265=0x0000 0x4266=0x0000 0x4267=0x0000 0x4268=0x0000 0x426A=0x0000 0x426B=0x0000 0x42A0=0x0000 0x42A1=0x0000 0x42A2=0x0000 0x42A3=0x0000 0x42A4=0x0000 0x42A5=0x0000 0x42A6=0x0000 0x42A7=0x0000 0x42A8=0x0000 0x42A9=0x0000 0x42AB=0x0000 0x42E0=0x0000 0x42E1=0x0000 0x42E2=0x0000 0x42E3=0x0000 0x42E4=0x0000 0x42E5=0x0000 0x42E6=0x0000 0x42E7=0x0000 0x42E8=0x0000 0x42E9=0x0000 0x42EA=0x0000 " ]'
+ok "--list: v3 part (crossed off, routings, volumes, Input 9), the 130 other crossed routings off, then Input 10..12" \
+    '[ "$(grep -E "^ +[0-9]+  0x" "$T/out.txt" | awk "{ print \$2 \"=\" \$4 }" | tr "\n" " ")" = "0x4220=0x0000 0x4261=0x0000 0x4020=0x9000 0x4061=0x9000 0x40A2=0x9000 0x40E3=0x9000 0x4124=0x9000 0x4165=0x9000 0x41A6=0x9000 0x41E7=0x9000 0x4228=0x9000 0x4269=0x9000 0x42AA=0x9000 0x42EB=0x9000 0x1E00=0x0000 0x1F00=0x0000 0x2000=0x0000 0x2100=0x0000 0x2200=0x0000 0x2300=0x0000 0x2400=0x0000 0x2500=0x0000 0x2600=0x0000 0x2700=0x0000 0x2800=0x0000 0x2900=0x0000 0x4008=0x2666 0x4048=0x2666 0x4088=0x2666 0x40C8=0x2666 0x4108=0x2666 0x4148=0x2666 0x4188=0x2666 0x41C8=0x2666 0x4208=0x2666 0x4248=0x2666 0x4288=0x2666 0x42C8=0x2666 0x4021=0x0000 0x4022=0x0000 0x4023=0x0000 0x4024=0x0000 0x4025=0x0000 0x4026=0x0000 0x4027=0x0000 0x4028=0x0000 0x4029=0x0000 0x402A=0x0000 0x402B=0x0000 0x4060=0x0000 0x4062=0x0000 0x4063=0x0000 0x4064=0x0000 0x4065=0x0000 0x4066=0x0000 0x4067=0x0000 0x4068=0x0000 0x4069=0x0000 0x406A=0x0000 0x406B=0x0000 0x40A0=0x0000 0x40A1=0x0000 0x40A3=0x0000 0x40A4=0x0000 0x40A5=0x0000 0x40A6=0x0000 0x40A7=0x0000 0x40A8=0x0000 0x40A9=0x0000 0x40AA=0x0000 0x40AB=0x0000 0x40E0=0x0000 0x40E1=0x0000 0x40E2=0x0000 0x40E4=0x0000 0x40E5=0x0000 0x40E6=0x0000 0x40E7=0x0000 0x40E8=0x0000 0x40E9=0x0000 0x40EA=0x0000 0x40EB=0x0000 0x4120=0x0000 0x4121=0x0000 0x4122=0x0000 0x4123=0x0000 0x4125=0x0000 0x4126=0x0000 0x4127=0x0000 0x4128=0x0000 0x4129=0x0000 0x412A=0x0000 0x412B=0x0000 0x4160=0x0000 0x4161=0x0000 0x4162=0x0000 0x4163=0x0000 0x4164=0x0000 0x4166=0x0000 0x4167=0x0000 0x4168=0x0000 0x4169=0x0000 0x416A=0x0000 0x416B=0x0000 0x41A0=0x0000 0x41A1=0x0000 0x41A2=0x0000 0x41A3=0x0000 0x41A4=0x0000 0x41A5=0x0000 0x41A7=0x0000 0x41A8=0x0000 0x41A9=0x0000 0x41AA=0x0000 0x41AB=0x0000 0x41E0=0x0000 0x41E1=0x0000 0x41E2=0x0000 0x41E3=0x0000 0x41E4=0x0000 0x41E5=0x0000 0x41E6=0x0000 0x41E8=0x0000 0x41E9=0x0000 0x41EA=0x0000 0x41EB=0x0000 0x4221=0x0000 0x4222=0x0000 0x4223=0x0000 0x4224=0x0000 0x4225=0x0000 0x4226=0x0000 0x4227=0x0000 0x4229=0x0000 0x422A=0x0000 0x422B=0x0000 0x4260=0x0000 0x4262=0x0000 0x4263=0x0000 0x4264=0x0000 0x4265=0x0000 0x4266=0x0000 0x4267=0x0000 0x4268=0x0000 0x426A=0x0000 0x426B=0x0000 0x42A0=0x0000 0x42A1=0x0000 0x42A2=0x0000 0x42A3=0x0000 0x42A4=0x0000 0x42A5=0x0000 0x42A6=0x0000 0x42A7=0x0000 0x42A8=0x0000 0x42A9=0x0000 0x42AB=0x0000 0x42E0=0x0000 0x42E1=0x0000 0x42E2=0x0000 0x42E3=0x0000 0x42E4=0x0000 0x42E5=0x0000 0x42E6=0x0000 0x42E7=0x0000 0x42E8=0x0000 0x42E9=0x0000 0x42EA=0x0000 0x4009=0x2666 0x4049=0x2666 0x4089=0x2666 0x40C9=0x2666 0x4109=0x2666 0x4149=0x2666 0x4189=0x2666 0x41C9=0x2666 0x4209=0x2666 0x4249=0x2666 0x4289=0x2666 0x42C9=0x2666 0x400A=0x2666 0x404A=0x2666 0x408A=0x2666 0x40CA=0x2666 0x410A=0x2666 0x414A=0x2666 0x418A=0x2666 0x41CA=0x2666 0x420A=0x2666 0x424A=0x2666 0x428A=0x2666 0x42CA=0x2666 0x400B=0x2666 0x404B=0x2666 0x408B=0x2666 0x40CB=0x2666 0x410B=0x2666 0x414B=0x2666 0x418B=0x2666 0x41CB=0x2666 0x420B=0x2666 0x424B=0x2666 0x428B=0x2666 0x42CB=0x2666 " ]'
 
 # --- dry run ------------------------------------------------------------------------------
 reset 20
@@ -264,7 +301,7 @@ rc=$(mi "" --dry-run)
 ok "--dry-run: unit, card 1, port 20:1, nothing connected or sent" \
     '[ "$rc" = 0 ] && grep -q "^identity: Fireface 802, class-compliant mode" "$T/out.txt" &&
      grep -q "^mixer: MIDI port 20:1 .Fireface 802 (24047128) Port 2. of card 1" "$T/out.txt" &&
-     grep -q "^result: dry-run (0 of 168 registers)" "$T/out.txt" &&
+     grep -q "^result: dry-run (0 of 204 registers)" "$T/out.txt" &&
      [ "$(connects)" = 0 ] && [ "$(sysex)" = 0 ]'
 reset 20
 rc=$(FF802_SIM_MIXER_WRITE=0 mi "" --dry-run)
@@ -274,27 +311,30 @@ ok "--dry-run also works in a build without writes" '[ "$rc" = 0 ] && grep -q "N
 for c in 20 24 129; do
     reset "$c"
     rc=$(mi SEND --apply)
-    ok "--apply (client $c): one connection, exactly the 168 messages in order, then close" \
+    ok "--apply (client $c): one connection, exactly the 204 messages in order, then close" \
         '[ "$rc" = 0 ] && [ "$(connects)" = 1 ] && grep -qx "seq connect $c:1" "$MIDI" &&
-         [ "$(sysex)" = 168 ] && [ "$(sent_list)" = "$EXPECTED" ] &&
+         [ "$(sysex)" = 204 ] && [ "$(sent_list)" = "$EXPECTED" ] &&
          [ "$(tail -n 1 "$MIDI")" = "seq close" ] &&
-         grep -q "^result: done (168 of 168 registers)" "$T/out.txt"'
+         grep -q "^result: done (204 of 204 registers)" "$T/out.txt"'
 done
 ok "--apply: one log line per register" \
-    '[ "$(grep -c "^mixer: set 0x" "$T/out.txt")" = 168 ] &&
-     grep -q "^mixer: set 0x4220 = 0x0000 (Playback 1 -> Phones 9, off) \[1/168\]$" "$T/out.txt" &&
-     grep -q "^mixer: set 0x4261 = 0x0000 (Playback 2 -> Phones 10, off) \[2/168\]$" "$T/out.txt" &&
-     grep -q "^mixer: set 0x4269 = 0x9000 (Playback 10 -> Phones 10, 0 dB) \[12/168\]$" "$T/out.txt" &&
-     grep -q "^mixer: set 0x4088 = 0x2666 (Input 9 -> Analog 3, 30 %) \[29/168\]$" "$T/out.txt" &&
-     grep -q "^mixer: set 0x42C8 = 0x2666 (Input 9 -> Phones 12, 30 %) \[38/168\]$" "$T/out.txt" &&
-     grep -q "^mixer: set 0x42A2 = 0x0000 (Playback 3 -> Phones 11, off) \[149/168\]$" "$T/out.txt" &&
-     grep -q "^mixer: set 0x42EA = 0x0000 (Playback 11 -> Phones 12, off) \[168/168\]$" "$T/out.txt"'
+    '[ "$(grep -c "^mixer: set 0x" "$T/out.txt")" = 204 ] &&
+     grep -q "^mixer: set 0x4220 = 0x0000 (Playback 1 -> Phones 9, off) \[1/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x4261 = 0x0000 (Playback 2 -> Phones 10, off) \[2/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x4269 = 0x9000 (Playback 10 -> Phones 10, 0 dB) \[12/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x4088 = 0x2666 (Input 9 -> Analog 3, 30 %) \[29/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x42C8 = 0x2666 (Input 9 -> Phones 12, 30 %) \[38/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x42A2 = 0x0000 (Playback 3 -> Phones 11, off) \[149/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x42EA = 0x0000 (Playback 11 -> Phones 12, off) \[168/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x4009 = 0x2666 (Input 10 -> Analog 1, 30 %) \[169/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x420A = 0x2666 (Input 11 -> Phones 9, 30 %) \[189/204\]$" "$T/out.txt" &&
+     grep -q "^mixer: set 0x42CB = 0x2666 (Input 12 -> Phones 12, 30 %) \[204/204\]$" "$T/out.txt"'
 reset 20
 mi SEND --apply > /dev/null; first=$(sent_list)
 rc=$(mi SEND --apply)
-ok "--apply twice: the same 168 values again, nothing else" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 336 ] && [ "$(sent_list | head -n 168)" = "$first" ] &&
-     [ "$(sent_list | tail -n 168)" = "$EXPECTED" ]'
+ok "--apply twice: the same 204 values again, nothing else" \
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 408 ] && [ "$(sent_list | head -n 204)" = "$first" ] &&
+     [ "$(sent_list | tail -n 204)" = "$EXPECTED" ]'
 
 for answer in "" "send" "yes" "SEND " "SENDSEND"; do
     reset 20
@@ -314,7 +354,7 @@ reset 20
 rc=$(FF802_SIM_SEQ_SEND_ERR_AT=13 mi SEND --apply)
 ok "message 13 fails: exit 4, 12 sent, stopped, no retry, connection closed" \
     '[ "$rc" = 4 ] && [ "$(sysex)" = 12 ] && [ "$(grep -c "^sysex FAILED" "$MIDI")" = 1 ] &&
-     grep -q "^result: incomplete (12 of 168 registers)" "$T/out.txt" && grep -q "nothing retried" "$T/out.txt" &&
+     grep -q "^result: incomplete (12 of 204 registers)" "$T/out.txt" && grep -q "nothing retried" "$T/out.txt" &&
      [ "$(tail -n 1 "$MIDI")" = "seq close" ]'
 reset 20
 rc=$(FF802_SIM_SEQ_SEND_ERR_AT=1 mi SEND --apply)
@@ -350,10 +390,10 @@ rc=$(mi SEND --apply)
 ok "two units in CC mode: refused, never chosen silently" '[ "$rc" = 3 ] && [ ! -e "$MIDI" ] && grep -q "name one with --connection" "$T/out.txt"'
 rc=$(mi SEND --apply --connection "$PORT")
 ok "two units, one named: only that one (its card 1) is initialised" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 168 ] && grep -q "of card 1 for $PORT" "$T/out.txt"'
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 204 ] && grep -q "of card 1 for $PORT" "$T/out.txt"'
 reset 20; dev 1-4 0424 3fdd 9; echo Microchip > "$DEVS/1-4/manufacturer"
 rc=$(mi SEND --apply)
-ok "other device with the CC USB ID: ignored, the Fireface is used" '[ "$rc" = 0 ] && [ "$(sysex)" = 168 ]'
+ok "other device with the CC USB ID: ignored, the Fireface is used" '[ "$rc" = 0 ] && [ "$(sysex)" = 204 ]'
 
 # --- lock with the service -------------------------------------------------------------
 reset 20; mkdir -p "$R/run/ff802-cc-auto"; : > "$R/run/ff802-cc-auto/lock"
@@ -365,7 +405,7 @@ rc=$(mi SEND --apply)
 end=$(date +%s%N)
 wait "$holder"
 ok "the service lock is held: the manual run waits for it, then sends" \
-    '[ "$rc" = 0 ] && [ "$(sysex)" = 168 ] && [ $(( (end - start) / 1000000 )) -ge 600 ] &&
+    '[ "$rc" = 0 ] && [ "$(sysex)" = 204 ] && [ $(( (end - start) / 1000000 )) -ge 600 ] &&
      ! grep -q "no lock needed" "$T/out.txt"'
 reset 20
 rc=$(mi "" --dry-run)
@@ -394,7 +434,8 @@ if [ "$REAL" != "-" ]; then
     "$REAL" --apply --dry-run > /dev/null 2>&1; rc4=$?
     ok "real program: --version/--help/--list, usage error; --list without device access" \
         '[ "$rc1" = 0 ] && [ "$rc2" = 0 ] && [ "$rc3" = 0 ] && [ "$rc4" = 2 ] &&
-         grep -qx "configuration ff802-mixer-init-v4, 168 entries, checksum 0xC43D2879" "$T/rl.txt" &&
+         grep -qx "configuration ff802-mixer-init-v5, 204 entries, checksum 0xCB67AE61" "$T/rl.txt" &&
+         grep -qx "entries 1..168 unchanged from ff802-mixer-init-v4, checksum 0xC43D2879" "$T/rl.txt" &&
          grep -qx "entries 1..38 unchanged from ff802-mixer-init-v3, checksum 0xEC858A44" "$T/rl.txt" &&
          grep -qx "entries 1..26 unchanged from ff802-mixer-init-v2, checksum 0xC97A359C" "$T/rl.txt" &&
          [ "$(grep -E "^ +[0-9]+  0x" "$T/rl.txt" | sed "s/.*\(F0 .*F7\)$/\1/")" = "$EXPECTED" ]'
