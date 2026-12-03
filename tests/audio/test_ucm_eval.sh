@@ -107,7 +107,7 @@ sh "$SCRIPT" run > "$T/run.txt" 2>&1
 rc=$?
 ok "T1 run passes with the real alsa-lib (exit 0)" '[ "$rc" = 0 ]'
 ok "T1 run reports no FAIL" '! grep -q "FAIL" "$T/run.txt" && grep -q "all checks passed" "$T/run.txt"'
-ok "T1 run evaluated 7 devices" '[ "$(grep -c "SplitPCM gives hw PCM" "$T/run.txt")" = 7 ]'
+ok "T1 run evaluated 10 devices" '[ "$(grep -c "SplitPCM gives hw PCM" "$T/run.txt")" = 10 ]'
 [ "$rc" = 0 ] || sed 's/^/    /' "$T/run.txt"
 mkdir -p "$T/results" && cp "$W/results/"*.txt "$T/results/"
 for f in verbs devices dump dump-split baseline-verbs; do
@@ -127,7 +127,7 @@ ok "package layout leaves USB-Audio.conf unchanged" \
 sh "$SCRIPT" run > "$T/run-pkg.txt" 2>&1
 rc=$?
 ok "T1 run with the package layout passes with the real alsa-lib" \
-    '[ "$rc" = 0 ] && grep -q "all checks passed" "$T/run-pkg.txt" && [ "$(grep -c "SplitPCM gives hw PCM" "$T/run-pkg.txt")" = 7 ]'
+    '[ "$rc" = 0 ] && grep -q "all checks passed" "$T/run-pkg.txt" && [ "$(grep -c "SplitPCM gives hw PCM" "$T/run-pkg.txt")" = 10 ]'
 [ "$rc" = 0 ] || sed 's/^/    /' "$T/run-pkg.txt"
 for f in verbs devices dump dump-split; do
     ok "package layout: $f identical to the fixture (host T1 run 2)" \
@@ -162,7 +162,7 @@ FF802_FAKE_COMPONENTS="USB0424:3fb9"
 export FF802_FAKE_COMPONENTS
 q "$W/ucm2" ucx.txt -c hw:1 dump text
 ok "other RME device (UCX id): our profile not selected" \
-    '! grep -q "ff802_stereo\|Headphones Output 9/10" "$T/ucx.txt"'
+    '! grep -q "ff802_\|Headphones Output 9/10" "$T/ucx.txt"'
 unset FF802_FAKE_LONGNAME FF802_FAKE_COMPONENTS
 
 # --- 4. generated alsa-lib configuration -----------------------------------------
@@ -170,12 +170,13 @@ q "$W/ucm2" alib.txt -c hw:1 alibcfg
 ok "_alibcfg parses and defines the dshare/dsnoop split PCMs" \
     'grep -qx "exit status: 0" "$T/alib.txt" &&
      grep -q "^pcm.ff802_stereo_out" "$T/alib.txt" && grep -q "type dshare" "$T/alib.txt" &&
-     grep -q "^pcm.ff802_stereo_in" "$T/alib.txt" && grep -q "type dsnoop" "$T/alib.txt"'
-ok "_alibcfg: 22 channel positions per split PCM" \
-    '[ "$(grep -Ec "^[[:space:]]+F[LR]\$" "$T/alib.txt")" = 44 ]'
+     grep -q "^pcm.ff802_mono_in" "$T/alib.txt" && grep -q "type dsnoop" "$T/alib.txt" &&
+     ! grep -q "ff802_stereo_in" "$T/alib.txt"'
+ok "_alibcfg: 22 channel positions per split PCM (FL/FR playback, MONO capture)" \
+    '[ "$(grep -Ec "^[[:space:]]+F[LR]\$" "$T/alib.txt")" = 22 ] && [ "$(grep -Ec "^[[:space:]]+MONO\$" "$T/alib.txt")" = 22 ]'
 q "$W/ucm2" alib-split.txt -c "<<<SplitPCM=1>>>hw:1" alibcfg
 ok "_alibcfg with SplitPCM: no split PCM definitions (application splits)" \
-    '! grep -q "ff802_stereo" "$T/alib-split.txt"'
+    '! grep -q "ff802_" "$T/alib-split.txt"'
 
 # --- 5. read-only tool and rollback ----------------------------------------------
 q "$W/ucm2" set.txt -c hw:1 set _verb HiFi

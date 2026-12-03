@@ -109,6 +109,11 @@ endif()
 
 # Simulated test of the host test script T1 (fake UCM tree, fake procfs,
 # fake alsaucm). Never touches the real ALSA configuration.
+# Level evaluation of raw captures (input measurement, docs/audio_inputs.md).
+add_test(NAME capture_levels_script
+    COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_capture_levels.sh
+            ${PROJECT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/levels-scratch)
+
 add_test(NAME ucm_t1_script
     COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_ucm_t1.sh
             ${PROJECT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/t1-scratch)

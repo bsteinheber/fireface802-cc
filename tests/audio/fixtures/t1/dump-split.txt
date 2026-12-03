@@ -28,6 +28,18 @@ Verb.HiFi {
 			PlaybackPriority 200
 		}
 	}
+	Device.Mic1 {
+		Comment "Analog Input 9"
+		Values {
+			CaptureCTL "_ucm0001.hw:F80224047128"
+			CaptureChannel0 8
+			CaptureChannelPos0 MONO
+			CaptureChannels 22
+			CapturePCM "_ucm0001.hw:F80224047128,0"
+			CapturePriority 200
+			PlaybackCTL "_ucm0001.hw:F80224047128"
+		}
+	}
 	Device.Line1 {
 		Comment "Analog Output 1/2"
 		Values {
@@ -40,20 +52,6 @@ Verb.HiFi {
 			PlaybackChannels 22
 			PlaybackPCM "_ucm0001.hw:F80224047128,0"
 			PlaybackPriority 192
-		}
-	}
-	Device.Line5 {
-		Comment "Analog Input 1/2"
-		Values {
-			CaptureCTL "_ucm0001.hw:F80224047128"
-			CaptureChannel0 0
-			CaptureChannel1 1
-			CaptureChannelPos0 FL
-			CaptureChannelPos1 FR
-			CaptureChannels 22
-			CapturePCM "_ucm0001.hw:F80224047128,0"
-			CapturePriority 192
-			PlaybackCTL "_ucm0001.hw:F80224047128"
 		}
 	}
 	Device.Line2 {
@@ -84,6 +82,18 @@ Verb.HiFi {
 			PlaybackPriority 190
 		}
 	}
+	Device.Mic2 {
+		Comment "Analog Input 10"
+		Values {
+			CaptureCTL "_ucm0001.hw:F80224047128"
+			CaptureChannel0 9
+			CaptureChannelPos0 MONO
+			CaptureChannels 22
+			CapturePCM "_ucm0001.hw:F80224047128,0"
+			CapturePriority 190
+			PlaybackCTL "_ucm0001.hw:F80224047128"
+		}
+	}
 	Device.Line4 {
 		Comment "Analog Output 7/8"
 		Values {
@@ -96,6 +106,30 @@ Verb.HiFi {
 			PlaybackChannels 22
 			PlaybackPCM "_ucm0001.hw:F80224047128,0"
 			PlaybackPriority 189
+		}
+	}
+	Device.Mic3 {
+		Comment "Analog Input 11"
+		Values {
+			CaptureCTL "_ucm0001.hw:F80224047128"
+			CaptureChannel0 10
+			CaptureChannelPos0 MONO
+			CaptureChannels 22
+			CapturePCM "_ucm0001.hw:F80224047128,0"
+			CapturePriority 180
+			PlaybackCTL "_ucm0001.hw:F80224047128"
+		}
+	}
+	Device.Mic4 {
+		Comment "Analog Input 12"
+		Values {
+			CaptureCTL "_ucm0001.hw:F80224047128"
+			CaptureChannel0 11
+			CaptureChannelPos0 MONO
+			CaptureChannels 22
+			CapturePCM "_ucm0001.hw:F80224047128,0"
+			CapturePriority 170
+			PlaybackCTL "_ucm0001.hw:F80224047128"
 		}
 	}
 }

@@ -82,12 +82,12 @@ int main(int argc, char **argv)
         if (snd_config_search(cfg, "SectionDevice", &devices) < 0) {
             fprintf(stderr, "HiFi: no SectionDevice node\n");
             failures++;
-        } else if (count_children(devices) != 7) {
-            fprintf(stderr, "HiFi: expected 7 devices, parser found %d\n",
+        } else if (count_children(devices) != 10) {
+            fprintf(stderr, "HiFi: expected 10 devices, parser found %d\n",
                     count_children(devices));
             failures++;
         } else {
-            printf("HiFi: 7 devices\n");
+            printf("HiFi: 10 devices\n");
         }
         snd_config_delete(cfg);
     }

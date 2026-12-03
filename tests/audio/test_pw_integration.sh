@@ -221,7 +221,7 @@ volume() { # wpctl volume of a node (cubic scale, as shown by Plasma)
     [ -n "$id" ] && q wpctl get-volume "$id" | awk '{print $2}'
 }
 set_volume() { q wpctl set-volume "$(node_id "$1")" "$2"; }
-desc() { q pactl list sinks | awk -v want="$1" '
+desc() { { q pactl list sinks; q pactl list sources; } | awk -v want="$1" '
     /^[[:space:]]*Name: / { n = $2 }
     /^[[:space:]]*Description: / && n == want { sub(/^[[:space:]]*Description: /, ""); print; exit }'; }
 
@@ -322,8 +322,8 @@ ok "private PipeWire session with WirePlumber and pipewire-pulse starts" '[ "$rc
 # --- 1. devices as Plasma sees them (Pulse API) ----------------------------------
 ok "exactly six Fireface sinks: Line1..4, Headphones1..2" \
     '[ "$(fireface_sinks | tr "\n" " ")" = "${OUT}Headphones1__sink ${OUT}Headphones2__sink ${OUT}Line1__sink ${OUT}Line2__sink ${OUT}Line3__sink ${OUT}Line4__sink " ]'
-ok "exactly one Fireface source: Line5 (Analog Input 1/2)" \
-    '[ "$(fireface_sources | tr "\n" " ")" = "${IN}Line5__source " ]'
+ok "exactly four Fireface sources: Mic1..4 (Analog Input 9..12), no Line5" \
+    '[ "$(fireface_sources | tr "\n" " ")" = "${IN}Mic1__source ${IN}Mic2__source ${IN}Mic3__source ${IN}Mic4__source " ]'
 ok "the 22 channel SplitPCM hardware nodes are not offered to applications" \
     '! q pactl list sinks short | grep -q "hw_F80224047128" &&
      ! q pactl list sources short | grep -q "hw_F80224047128" &&
@@ -334,6 +334,13 @@ ok "descriptions name the outputs" \
      [ "$(desc ${OUT}Line4__sink)" = "Fireface 802 (24047128) Analog Output 7/8" ] &&
      [ "$(desc ${OUT}Headphones1__sink)" = "Fireface 802 (24047128) Headphones Output 9/10" ] &&
      [ "$(desc ${OUT}Headphones2__sink)" = "Fireface 802 (24047128) Headphones Output 11/12" ]'
+ok "descriptions name the inputs, each source is mono" \
+    '[ "$(desc ${IN}Mic1__source)" = "Fireface 802 (24047128) Analog Input 9" ] &&
+     [ "$(desc ${IN}Mic2__source)" = "Fireface 802 (24047128) Analog Input 10" ] &&
+     [ "$(desc ${IN}Mic3__source)" = "Fireface 802 (24047128) Analog Input 11" ] &&
+     [ "$(desc ${IN}Mic4__source)" = "Fireface 802 (24047128) Analog Input 12" ] &&
+     [ "$(node_prop ${IN}Mic1__source audio.position)" = "[ MONO ]" ] &&
+     [ "$(q pactl list sources short | grep "^[0-9]*[[:space:]]$IN" | grep -vc "[[:space:]]1ch[[:space:]]")" = 0 ]'
 ok "split positions as in the profile (UCM SplitPCM via ACP)" \
     '[ "$(node_prop ${OUT}Line1__sink api.alsa.split.position)" = "[AUX0,AUX1]" ] &&
      [ "$(node_prop ${OUT}Line2__sink api.alsa.split.position)" = "[AUX2,AUX3]" ] &&
@@ -341,10 +348,13 @@ ok "split positions as in the profile (UCM SplitPCM via ACP)" \
      [ "$(node_prop ${OUT}Line4__sink api.alsa.split.position)" = "[AUX6,AUX7]" ] &&
      [ "$(node_prop ${OUT}Headphones1__sink api.alsa.split.position)" = "[AUX8,AUX9]" ] &&
      [ "$(node_prop ${OUT}Headphones2__sink api.alsa.split.position)" = "[AUX10,AUX11]" ] &&
-     [ "$(node_prop ${IN}Line5__source api.alsa.split.position)" = "[AUX0,AUX1]" ]'
-ok "default sink Headphones1, default source Line5 (no configured default)" \
+     [ "$(node_prop ${IN}Mic1__source api.alsa.split.position)" = "[AUX8]" ] &&
+     [ "$(node_prop ${IN}Mic2__source api.alsa.split.position)" = "[AUX9]" ] &&
+     [ "$(node_prop ${IN}Mic3__source api.alsa.split.position)" = "[AUX10]" ] &&
+     [ "$(node_prop ${IN}Mic4__source api.alsa.split.position)" = "[AUX11]" ]'
+ok "default sink Headphones1, default source Mic1 = Analog Input 9 (no configured default)" \
     '[ "$(q pactl get-default-sink)" = "${OUT}Headphones1__sink" ] &&
-     [ "$(q pactl get-default-source)" = "${IN}Line5__source" ]'
+     [ "$(q pactl get-default-source)" = "${IN}Mic1__source" ]'
 
 # --- 2. initial volume ---------------------------------------------------------
 vols=""
@@ -379,12 +389,19 @@ done
 for p in $players; do wait "$p"; done
 sleep 0.3
 ok "all six sinks play at the same time (channels 0..11 carry signal, 12..21 silent)" 'all_analog'
-q pw-record --raw --format s32 --rate 48000 --channels 2 --target "${IN}Line5__source" "$T/rec.raw" &
-rec=$!
-sleep 1.5
-kill "$rec" 2>/dev/null; wait "$rec" 2>/dev/null
-ok "Line5 delivers hardware capture channels 0/1 (Analog Input 1/2)" \
-    '[ "$(od -An -v -td4 -w8 "$T/rec.raw" | awk "\$1 != 0 { print \$1, \$2 }" | sort -u)" = "16777216 33554432" ]'
+# Each mono source carries exactly its hardware capture channel: the fake PCM
+# puts (c + 1) * 65536 (24 bit) on channel c, i.e. (c + 1) * 16777216 in s32.
+for k in 1 2 3 4; do
+    q pw-record --raw --format s32 --rate 48000 --channels 1 --target "${IN}Mic${k}__source" "$T/rec$k.raw" &
+    rec=$!
+    sleep 1.5
+    kill "$rec" 2>/dev/null; wait "$rec" 2>/dev/null
+done
+ok "Mic1..Mic4 (Analog Input 9..12) deliver hardware capture channels 8..11, mono" \
+    '[ "$(od -An -v -td4 -w4 "$T/rec1.raw" | awk "\$1 != 0 { print \$1 }" | sort -u)" = 150994944 ] &&
+     [ "$(od -An -v -td4 -w4 "$T/rec2.raw" | awk "\$1 != 0 { print \$1 }" | sort -u)" = 167772160 ] &&
+     [ "$(od -An -v -td4 -w4 "$T/rec3.raw" | awk "\$1 != 0 { print \$1 }" | sort -u)" = 184549376 ] &&
+     [ "$(od -An -v -td4 -w4 "$T/rec4.raw" | awk "\$1 != 0 { print \$1 }" | sort -u)" = 201326592 ]'
 
 # --- 4. card appears while an application plays ----------------------------------
 # (fresh WirePlumber state each time; the other device stands in for the
@@ -608,7 +625,7 @@ ok "host script: verify (normal operation) accepts 100 % and a chosen default, c
     '[ "$rc" = 0 ] && grep -q "^info Line4 volume 100 % .*(user setting)" "$V" &&
      grep -q "^ok   default sink exists: ${OUT}Line2__sink" "$V" &&
      [ "$(grep -cE "^ok   (Line[1-4]|Headphones[12]): .* split \[AUX" "$V")" = 6 ] &&
-     grep -q "^ok   exactly six Fireface sinks" "$V" && grep -q "^ok   exactly one Fireface source" "$V" &&
+     grep -q "^ok   exactly six Fireface sinks" "$V" && grep -q "^ok   exactly four Fireface sources" "$V" &&
      grep -q "^ok   Fireface 802 in CC mode" "$V" && grep -q "^ok   ff802-ucm-profile installed" "$V" &&
      grep -q "^ok   PERSISTENT" "$V" && ! grep -q "^FAIL" "$V"'
 [ "$rc" = 0 ] || sed 's/^/    /' "$V"
@@ -697,9 +714,9 @@ ok "card on an unknown USB port B: the hook binds it, the binding of port A stay
      [ "$(cat "$PR/var/lib/ff802-ucm/bindings" | tr "\n" ";")" = "$LN_A;$LN_B;" ]'
 ok "the hook changes no WirePlumber state (volumes, defaults, streams)" '[ "$(wp_state)" = "$state_before" ]'
 plug
-ok "port B: six sinks and the source at once, same names, WirePlumber not restarted" \
+ok "port B: six sinks and the four sources at once, same names, WirePlumber not restarted" \
     '[ "$(fireface_sinks | tr "\n" " ")" = "${OUT}Headphones1__sink ${OUT}Headphones2__sink ${OUT}Line1__sink ${OUT}Line2__sink ${OUT}Line3__sink ${OUT}Line4__sink " ] &&
-     [ "$(fireface_sources)" = "${IN}Line5__source" ] && [ "$(cat "$T/wp.pid")" = "$wp_pid" ] &&
+     [ "$(fireface_sources | tr "\n" " ")" = "${IN}Mic1__source ${IN}Mic2__source ${IN}Mic3__source ${IN}Mic4__source " ] && [ "$(cat "$T/wp.pid")" = "$wp_pid" ] &&
      kill -0 "$wp_pid" 2>/dev/null'
 ok "port B: the user's settings apply unchanged (Line3 0.30, configured default Line2)" \
     '[ "$(volume ${OUT}Line3__sink)" = "0.30" ] && [ "$(q pactl get-default-sink)" = "${OUT}Line2__sink" ] &&

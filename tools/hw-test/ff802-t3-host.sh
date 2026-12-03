@@ -8,13 +8,13 @@
 #                     records the state before (incl. a copy of the
 #                     WirePlumber state) for the rollback
 #   install <deb>     installs the package with sudo apt (asks first)
-#   check             commissioning (read only): six sinks, one source,
+#   check             commissioning (read only): six sinks, four sources,
 #                     split positions, SAFETY of the volumes (now and
 #                     stored, <= 40 %), default device as set by
 #                     set-default, other devices unchanged, comparison
 #                     with the first successful check (persistence)
 #   verify            normal operation (read only): package installed,
-#                     card in CC mode, six sinks, one source, split
+#                     card in CC mode, six sinks, four sources, split
 #                     positions, persistence as in check; volumes and the
 #                     default sink are the user's choice (reported, the
 #                     default must exist), no SAFETY limit, no precheck
@@ -77,7 +77,10 @@ Line3|[AUX4,AUX5]|Analog Output 5/6
 Line4|[AUX6,AUX7]|Analog Output 7/8
 Headphones1|[AUX8,AUX9]|Headphones Output 9/10
 Headphones2|[AUX10,AUX11]|Headphones Output 11/12"
-EXPECTED_SOURCE="Line5|[AUX0,AUX1]|Analog Input 1/2"
+EXPECTED_SOURCES="Mic1|[AUX8]|Analog Input 9
+Mic2|[AUX9]|Analog Input 10
+Mic3|[AUX10]|Analog Input 11
+Mic4|[AUX11]|Analog Input 12"
 
 die() { echo "ff802-t3-host: $*" >&2; exit "${2:-2}"; }
 info() { echo "ff802-t3-host: $*"; }
@@ -333,11 +336,19 @@ cmd_check() {
             safety=1
         fi
     done <<< "$EXPECTED_SINKS"
-    IFS='|' read -r dev pos suffix <<< "$EXPECTED_SOURCE"
-    [ "$(wc -l < "$C/sources.txt")" = 1 ] &&
-        awk -F'|' -v p="HiFi: $dev: source" -v s="$pos" '$4 == p && $5 == s { f = 1 } END { exit !f }' "$C/sources.txt" &&
-        pass "exactly one Fireface source: $suffix, split $pos" ||
-        fail "expected one source '$suffix' $pos, found: $(cut -d'|' -f2,5 "$C/sources.txt" | tr '\n' ';')"
+    echo "--- Fireface sources (name | description | split)"
+    awk -F'|' '{ print "  " $1 " | " $2 " | " $5 }' "$C/sources.txt"
+    [ "$(wc -l < "$C/sources.txt")" = 4 ] &&
+        pass "exactly four Fireface sources (mono inputs 9..12)" ||
+        fail "expected four Fireface sources, found: $(cut -d'|' -f2,5 "$C/sources.txt" | tr '\n' ';')"
+    while IFS='|' read -r dev pos suffix; do
+        line=$(awk -F'|' -v p="HiFi: $dev: source" '$4 == p' "$C/sources.txt")
+        if [ -z "$line" ]; then fail "source $dev missing"; continue; fi
+        IFS='|' read -r name desc _ _ split _ <<< "$line"
+        [ "$split" = "$pos" ] && case $desc in *"$suffix") true ;; *) false ;; esac &&
+            pass "$dev: $suffix, split $pos" ||
+            fail "$dev: expected '$suffix' $pos, found '$desc' $split"
+    done <<< "$EXPECTED_SOURCES"
 
     # stored WirePlumber state for the Fireface routes (restored on reconnect)
     card=$(ff_card_name)

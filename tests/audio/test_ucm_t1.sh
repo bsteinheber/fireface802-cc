@@ -147,7 +147,7 @@ ok "system tree unchanged after prepare" '[ "$(sys_sum)" = "$sys_before" ]'
 rc=$(run_t1 run)
 ok "run succeeds" '[ "$rc" = 0 ]'
 ok "all checks reported PASS" '! grep -q "FAIL" "$T/out.txt" && grep -q "all checks passed" "$T/out.txt"'
-ok "every expected device checked" '[ "$(grep -c "SplitPCM gives hw PCM" "$T/out.txt")" = 7 ]'
+ok "every expected device checked" '[ "$(grep -c "SplitPCM gives hw PCM" "$T/out.txt")" = 10 ]'
 ok "card hw:1 detected" 'grep -q "ARGS=-c hw:1 list _verbs" "$LOG"'
 ok "real long name (second line) recorded" 'grep -qx "long name: RME Fireface 802 (24047128) at usb-0000:00:14.0-2.4.1.1.3, high speed" "$W/results/card.txt"'
 ok "baseline call uses the unmodified system tree" 'grep -q "^UCM2=$SYS ARGS=-c hw:1 list _verbs" "$LOG"'
@@ -165,12 +165,15 @@ fails_with() { # fails_with <description> <sed mutation> <expected FAIL text>
     ok "$1 makes run fail" '[ "$rc" = 1 ] && grep -q "FAIL  .*$expect" "$T/out.txt"'
     unset FAKE_MUTATE
 }
-fails_with "missing device" '/^  [0-9]*: Line4$/{N;d;}' "exactly 7 devices"
+fails_with "missing device" '/^  [0-9]*: Line4$/{N;d;}' "exactly 10 devices"
+fails_with "missing input device" '/^  [0-9]*: Mic4$/{N;d;}' "exactly 10 devices"
 fails_with "wrong channel pair" 's/ff802_stereo_out:\([^,]*\),0,8,9/ff802_stereo_out:\1,0,9,8/' "Headphones1: PlaybackPCM"
-fails_with "wrong comment" 's/Analog Input 1\/2/Analog Input 3\/4/' "Line5: listed"
+fails_with "wrong comment" 's/Analog Input 9$/Analog Input 1\/2/' "Mic1: listed"
+fails_with "input on the wrong channel" 's/\(ff802_mono_in:[^,]*,0,\)8"/\10"/' "Mic1: CapturePCM"
+fails_with "wrong input priority" 's/CapturePriority 200/CapturePriority 100/' "Mic1: CapturePCM"
 fails_with "wrong priority" 's/PlaybackPriority 255/PlaybackPriority 100/' "Headphones1: PlaybackPCM"
 fails_with "SplitPCM with 2 instead of 22 channels" 's/Channels 22/Channels 2/' "SplitPCM gives hw PCM"
-fails_with "SplitPCM channel position" 's/CaptureChannelPos1 FR/CaptureChannelPos1 FL/' "Line5: SplitPCM"
+fails_with "SplitPCM channel position" 's/CaptureChannelPos0 MONO/CaptureChannelPos0 FL/' "Mic1: SplitPCM"
 fails_with "second verb" 's/^    Default$/    Default\n  1: Other/' "HiFi is the only verb"
 
 FAKE_WARN=1; export FAKE_WARN
@@ -322,6 +325,7 @@ ok "system tree unchanged before the package layout tests" '[ "$(sys_sum)" = "$s
 
 # --- 9. package layout (prepare --package) -------------------------------------------
 DEB=$(sh "$SRC/packaging/build-deb.sh" "$T/deb")
+PKGVER=$(sed -n "1s/^[^(]*(\([^)]*\)).*/\1/p" "$SRC/packaging/ff802-ucm/changelog")
 LN="RME Fireface 802 (24047128) at usb-0000:00:14.0-2.4.1.1.3, high speed"
 make_proc "Fireface 802 (24047128)" "RME Fireface 802 (24047128)"
 rc=$(run_t1 prepare --package "$DEB")
@@ -333,7 +337,7 @@ ok "package layout: USB-Audio.conf identical to the system file" \
 ok "package layout: profile files from the package" \
     'cmp -s "$W/ucm2/USB-Audio/RME/Fireface-802-HiFi.conf" "$SRC/audio/ucm2/USB-Audio/RME/Fireface-802-HiFi.conf"'
 ok "package layout recorded in the manifest" \
-    'grep -q "^layout: package ff802-ucm-profile 0.3.1" "$W/manifest.txt" && grep -q "^binding: conf.d/USB-Audio/$LN.conf" "$W/manifest.txt"'
+    'grep -qF "layout: package ff802-ucm-profile $PKGVER" "$W/manifest.txt" && grep -q "^binding: conf.d/USB-Audio/$LN.conf" "$W/manifest.txt"'
 : > "$LOG"
 rc=$(run_t1 run)
 ok "run with the package layout passes" '[ "$rc" = 0 ] && grep -q "all checks passed" "$T/out.txt"'

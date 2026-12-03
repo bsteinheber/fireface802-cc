@@ -45,14 +45,17 @@ USB-Audio/RME/Fireface-802-HiFi.conf"
 # Devices the HiFi verb must provide, as alsa-lib reports them.
 # alsa-lib >= 1.2.15 normalizes device names ("Line 1" becomes "Line1",
 # see verb_normalize_device_names() in src/ucm/parser.c).
-# Fields: name|direction|channel pair|comment|priority
+# Fields: name|direction|channels (pair, or one for a mono device)|comment|priority
 EXPECTED_DEVICES="Headphones1|Playback|8 9|Headphones Output 9/10|255
 Headphones2|Playback|10 11|Headphones Output 11/12|200
 Line1|Playback|0 1|Analog Output 1/2|192
 Line2|Playback|2 3|Analog Output 3/4|191
 Line3|Playback|4 5|Analog Output 5/6|190
 Line4|Playback|6 7|Analog Output 7/8|189
-Line5|Capture|0 1|Analog Input 1/2|192"
+Mic1|Capture|8|Analog Input 9|200
+Mic2|Capture|9|Analog Input 10|190
+Mic3|Capture|10|Analog Input 11|180
+Mic4|Capture|11|Analog Input 12|170"
 
 die() { echo "$PROG: error: $*" >&2; exit 2; }
 info() { echo "$PROG: $*"; }
@@ -344,12 +347,28 @@ cmd_run() {
     done
     check "HiFi is the only verb" \
         '[ "$(grep -Ec "^  [0-9]+: " "$R/verbs.txt")" = 1 ] && grep -qx "  0: HiFi" "$R/verbs.txt"'
-    check "exactly 7 devices" '[ "$(grep -Ec "^  [0-9]+: " "$R/devices.txt")" = 7 ]'
+    check "exactly 10 devices" '[ "$(grep -Ec "^  [0-9]+: " "$R/devices.txt")" = 10 ]'
 
     while IFS='|' read -r dev dir pair comment prio; do
         c0=${pair% *}
         c1=${pair#* }
-        if [ "$dir" = Playback ]; then split=ff802_stereo_out; else split=ff802_stereo_in; fi
+        if [ "$c0" = "$pair" ]; then
+            # mono capture device: one channel, position MONO
+            check "$dev: listed with comment '$comment'" \
+                'grep -A1 -Ex "  [0-9]+: $dev" "$R/devices.txt" | grep -qx "    $comment"'
+            check "$dev: ${dir}PCM is ff802_mono_in channel $c0, 1 channel, priority $prio" \
+                'dump_value "$R/dump.txt" "$dev" ${dir}PCM | grep -Eq "(^|\.)ff802_mono_in:[^,]+,0,$c0\$" &&
+                 [ "$(dump_value "$R/dump.txt" "$dev" ${dir}Channels)" = 1 ] &&
+                 [ "$(dump_value "$R/dump.txt" "$dev" ${dir}Priority)" = "$prio" ]'
+            check "$dev: SplitPCM gives hw PCM, 22 channels, channel $c0 as MONO" \
+                'dump_value "$R/dump-split.txt" "$dev" ${dir}PCM | grep -Eq "(^|\.)hw:[^,]+,0\$" &&
+                 [ "$(dump_value "$R/dump-split.txt" "$dev" ${dir}Channels)" = 22 ] &&
+                 [ "$(dump_value "$R/dump-split.txt" "$dev" ${dir}Channel0)" = "$c0" ] &&
+                 [ -z "$(dump_value "$R/dump-split.txt" "$dev" ${dir}Channel1)" ] &&
+                 [ "$(dump_value "$R/dump-split.txt" "$dev" ${dir}ChannelPos0)" = MONO ]'
+            continue
+        fi
+        split=ff802_stereo_out
         check "$dev: listed with comment '$comment'" \
             'grep -A1 -Ex "  [0-9]+: $dev" "$R/devices.txt" | grep -qx "    $comment"'
         check "$dev: ${dir}PCM is $split channels $c0,$c1, 2 channels, priority $prio" \
