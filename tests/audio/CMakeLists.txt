@@ -114,6 +114,10 @@ add_test(NAME capture_levels_script
     COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_capture_levels.sh
             ${PROJECT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/levels-scratch)
 
+add_test(NAME inputs_hwtest_script
+    COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_inputs_hwtest.sh
+            ${PROJECT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/hwtest-scratch)
+
 add_test(NAME ucm_t1_script
     COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_ucm_t1.sh
             ${PROJECT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/t1-scratch)

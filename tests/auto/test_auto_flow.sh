@@ -300,6 +300,24 @@ ok "M2: the service sends the whole list twice: pass 2 after the pause, marked i
      [ "$(grep "^sysex F0" "$MIDI" | head -n 204)" = "$(grep "^sysex F0" "$MIDI" | tail -n 204)" ] &&
      [ "$(mres written)" = 204/204 ] && grep -q "^detail=204 registers sent to MIDI port 20:1 .*, twice$" "$RUN/mixer-result" &&
      [ "$(tr "\n" ";" < "$MIDI" | grep -o "seq connect" | wc -l)" = 1 ]'
+# the host check script of the hardware test reads exactly this journal
+CHK=$SRC/tools/hw-test/ff802-inputs-check.sh
+sed -n "$(grep -n "^mixer: configuration" "$T/journal.txt" | tail -n 1 | cut -d: -f1),\$p" "$T/journal.txt" > "$T/journal-m2.txt"
+FF802_CHECK_JOURNAL=$T/journal-m2.txt FF802_CHECK_ROOT=$R FF802_CHECK_REPEAT_MS=20 \
+    sh "$CHK" post now > "$T/check.txt" 2>&1; rc=$?
+ok "host check script ff802-inputs-check.sh post accepts this service run" \
+    '[ "$rc" = 0 ] && grep -qx "all checks passed" "$T/check.txt" && ! grep -q "^FAIL" "$T/check.txt" &&
+     [ "$(grep -c "^ok " "$T/check.txt")" = 14 ]'
+grep -v "Input 11 -> Phones 9" "$T/journal-m2.txt" > "$T/journal-cut.txt"
+FF802_CHECK_JOURNAL=$T/journal-cut.txt FF802_CHECK_ROOT=$R FF802_CHECK_REPEAT_MS=20 \
+    sh "$CHK" post now > "$T/check-cut.txt" 2>&1; rc=$?
+ok "host check script fails when one input routing is missing in the journal" \
+    '[ "$rc" = 1 ] && grep -q "^FAIL mixer: Input 11 -> all twelve outputs" "$T/check-cut.txt"'
+sed "s/0xCB67AE61/0xC43D2879/" "$T/journal-m2.txt" > "$T/journal-v4.txt"
+FF802_CHECK_JOURNAL=$T/journal-v4.txt FF802_CHECK_ROOT=$R FF802_CHECK_REPEAT_MS=20 \
+    sh "$CHK" post now > "$T/check-v4.txt" 2>&1; rc=$?
+ok "host check script fails for another configuration checksum" \
+    '[ "$rc" = 1 ] && grep -q "^FAIL mixer: configuration v5" "$T/check-v4.txt"'
 
 rc=$(event)
 ok "M3: a repeated add event of the same connection initialises again (same values), exit 0" \
