@@ -1,0 +1,40 @@
+Hardware test of the front inputs 9..12, Fireface 802 (24047128), CC mode,
+Kubuntu 26.04.1, packages ff802-cc 0.5.0, ff802-cc-auto 0.3.0~dev1,
+ff802-ucm-profile 0.4.0~dev1. Run on the host by the user on 2026-12-04
+with tools/hw-test/ff802-inputs-hwtest.sh record <n> (the four mono
+sources recorded at the same time, pw-record --raw s32 mono, 6 s), Inst on
+for all four inputs (set with ff802-input), a bass played at input <n>.
+Evaluated in the dev container with tools/hw-test/ff802-capture-levels.sh
+(peak and RMS in dBFS). Not a calibrated measurement (played by hand).
+
+Folder                      played  src 9          src 10         src 11         src 12
+hwtest-20261204-093432      10       -76.0/ -89.3     -10.9/ -26.9     -98.0/-111.3     -86.8/-100.3
+hwtest-20261204-102202      11       -73.1/ -86.3     -77.8/ -91.2      -5.6/ -21.2     -87.1/-100.3
+hwtest-20261204-102340      12       -72.9/ -86.3     -77.6/ -91.2     -76.9/ -90.1      -6.0/ -21.5
+hwtest-20261204-103714      10       -72.7/ -86.4     -30.6/ -47.0     -85.4/ -99.1     -86.6/-100.5
+(each cell: peak/RMS in dBFS)
+
+hwtest-20261204-093432: Input 10, gain knob in the middle
+hwtest-20261204-103714: Input 10, gain knob at minimum (RMS 20.1 dB lower)
+Distance of the played input to every other source (RMS): Input 10 >= 62.4 dB,
+Input 11 >= 65.1 dB, Input 12 >= 64.8 dB. Input 9 (2026-12-03, Inst on):
+RMS -25.9 dBFS (ff802-inputs-map/-test of 2026-12-03).
+
+SHA-256 of the raw files (kept in build-diag-inputs/ and in the archive
+build-archive-inputs-20261204/, not in the repository):
+  fa35f2e50acbb376b396ad2afc09a7c8b833ffc531c83f685ef9e04e7b485dd7  hwtest-20261204-093432/in10-src10.raw
+  e3bf5eb2b809b3395be32237e2666e295ec5a5fe7b872b4cf83998e7a53102fd  hwtest-20261204-093432/in10-src11.raw
+  e52e7a1095d80e13b932a1be178484c070232b4928bc807743a16693251fe065  hwtest-20261204-093432/in10-src12.raw
+  c5385d6e65574953d67fc0ea49c61d67961de1b1224376962564dc8df4e23129  hwtest-20261204-093432/in10-src9.raw
+  24cb8c51f6ad6fffe61309e3c0051dc751cde158b89337f39fc53dba93ec6e2d  hwtest-20261204-102202/in11-src10.raw
+  66011f392bb17a245cbc3f129084481543ba1d3e1efe2c511635b04c97c3306b  hwtest-20261204-102202/in11-src11.raw
+  2f4410021caf67a02fe604171a1a3ef8ec64aa3d8edf123ce442f99d89390eec  hwtest-20261204-102202/in11-src12.raw
+  75b605053ecbd121e84868368f736561f395287e720de75a8e8084d7b73a5341  hwtest-20261204-102202/in11-src9.raw
+  3774b4abb49002ac90f7c01e8864edf244cf4548d4e4a562f1bcb563e0ddae5c  hwtest-20261204-102340/in12-src10.raw
+  23b5aa019ec3ca2bb017d69c4f9ff2122f7fe46b7b2fa3bdeecbaa2a66ed6220  hwtest-20261204-102340/in12-src11.raw
+  ad527d6c975abc5fcc7b4c974ca362638c9eb8d3d975cf831002d074c35f64ac  hwtest-20261204-102340/in12-src12.raw
+  47ce0013420a1297cb3804a726bc5ce2b14251872dff56d2bd3acaf3796cda1c  hwtest-20261204-102340/in12-src9.raw
+  7991771357fec5f1b9e4bfa19a95710da657791b5a8253ef85ed24b31f645979  hwtest-20261204-103714/in10-src10.raw
+  99fade1a3413fca7f18a5be6148c2b5563303b682501ca7abbfcefe4e6467f8e  hwtest-20261204-103714/in10-src11.raw
+  765a4d489e154c8e088107331d2f551d45c30c99ad3c6158c2abe3c1016df919  hwtest-20261204-103714/in10-src12.raw
+  1a80c5cd5b174cfdbb0363bf81f849c6822936aa6d763bceded3c676b4c8be99  hwtest-20261204-103714/in10-src9.raw
