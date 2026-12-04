@@ -318,6 +318,10 @@ FF802_CHECK_JOURNAL=$T/journal-v4.txt FF802_CHECK_ROOT=$R FF802_CHECK_REPEAT_MS=
     sh "$CHK" post now > "$T/check-v4.txt" 2>&1; rc=$?
 ok "host check script fails for another configuration checksum" \
     '[ "$rc" = 1 ] && grep -q "^FAIL mixer: configuration v5" "$T/check-v4.txt"'
+FF802_CHECK_ROOT=$R sh "$CHK" udev > "$T/check-udev.txt" 2>&1; rc=$?
+ok "host check script udev: read-only diagnosis lists the unit (exit 0)" \
+    '[ "$rc" = 0 ] && grep -q "^--- $PORT 0424:3fdd busnum 3 devnum " "$T/check-udev.txt" &&
+     grep -q "^--- installed rule" "$T/check-udev.txt"'
 
 rc=$(event)
 ok "M3: a repeated add event of the same connection initialises again (same values), exit 0" \

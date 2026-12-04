@@ -10,6 +10,10 @@
 #        after a power cycle or reconnect: journal of the mixer
 #        initialisation, mixer-result; <since> as for journalctl
 #        (e.g. "10 min ago")
+#   tools/hw-test/ff802-inputs-check.sh udev
+#        if a connection was not initialised: udev properties of the
+#        Fireface (SYSTEMD_WANTS, TAGS), the installed rule, the units of
+#        this boot and the udev/systemd journal (read only)
 #
 # Reads only: package files, dpkg status, the journal (journalctl -t
 # ff802-cc-auto -o cat), /run/ff802-cc-auto, /var/lib/ff802-cc-auto and
@@ -104,8 +108,28 @@ post)
         '! grep -q "^kind=mixer-failed" "$RUN/mixer-event" 2>/dev/null || [ "$(sed -n "s/^devnum=//p" "$RUN/mixer-event")" != "$(m devnum)" ]'
     rm -f "$J"
     ;;
+udev)
+    found=0
+    for d in "$ROOT"/sys/bus/usb/devices/*; do
+        [ -f "$d/idVendor" ] || continue
+        id="$(cat "$d/idVendor"):$(cat "$d/idProduct")"
+        case $id in 0424:3fdd|2a39:3fcd) ;; *) continue ;; esac
+        found=1
+        echo "--- $(basename "$d") $id busnum $(cat "$d/busnum") devnum $(cat "$d/devnum")"
+        udevadm info -q property -p "$d" 2>&1 | grep -E "^(ACTION|SYSTEMD_WANTS|TAGS|CURRENT_TAGS|DEVPATH|USEC_INITIALIZED)=" | sed "s/^/  /"
+    done
+    [ "$found" = 1 ] || echo "no Fireface 802 (0424:3fdd or 2a39:3fcd) in sysfs"
+    echo "--- installed rule"
+    ls -l /usr/lib/udev/rules.d/70-ff802-cc-auto.rules /etc/udev/rules.d/70-ff802-cc-auto.rules 2>&1 | sed "s/^/  /"
+    sha256sum /usr/lib/udev/rules.d/70-ff802-cc-auto.rules 2>&1 | sed "s/^/  /"
+    echo "--- units of this boot"
+    systemctl list-units --all --no-legend --no-pager 'ff802-cc-auto*' 2>&1 | sed "s/^/  /"
+    echo "--- journal (systemd-udevd, ff802-cc-auto units), this boot"
+    journalctl -b --no-pager -o short-iso -u systemd-udevd -u 'ff802-cc-auto*' 2>/dev/null | tail -n 40 | sed "s/^/  /"
+    exit 0
+    ;;
 *)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac
