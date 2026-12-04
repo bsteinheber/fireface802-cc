@@ -684,7 +684,16 @@ ok "status and mixer-status are read only and report the mixer initialisation" \
      [ "$(midi_calls)" = 0 ] && grep -q "^mixer init: on" "$T/mstatus.txt" &&
      grep -q "sets the ff802-mixer-init-v5 registers on the next connection event" "$T/mstatus.txt" &&
      grep -q "^mixer writes in this build: enabled" "$T/mstatus2.txt" &&
-     grep -q "are set to 0 dB" "$T/mstatus2.txt"'
+     [ "$(sed -n "/^on every connection/,/^inputs 1\.\.8/p" "$T/mstatus2.txt")" = "on every connection in class-compliant mode (configuration ff802-mixer-init-v5,
+204 registers, sent twice):
+  Playback 1..12 -> Output 1..12 (only the same number): 0 dB
+  the other 132 routings of the 12 x 12 playback matrix
+    (Playback p -> Output o, p != o): off
+  volumes of Output 1..12 (Analog 1-8, Phones 9-12): 0 dB
+  Input 9..12 (Mic/Inst) -> Output 1..12: 30 % each (direct monitoring)
+not changed: other mixer routings (Playback and Outputs 13..30, line
+inputs 1..8), Inst, gain and 48 V" ] &&
+     ! grep -q "are set to 0 dB\|Playback 1/2 -> Phones 9/10 are switched off" "$T/mstatus2.txt"'
 
 # --- automatic port reset after the command (ff802_port_switch) ----------------------
 HUB=3-2.4.1.1

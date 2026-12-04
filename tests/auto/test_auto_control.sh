@@ -137,7 +137,7 @@ ok "mixer-init on: warning first, mixer-init 'on' (0644), automation mode untouc
 ctl mixer-init status > "$T/ms1.txt" 2>&1
 ctl status > "$T/s1.txt" 2>&1
 ok "mixer-init status and status report it as on" \
-    'grep -q "^mixer init: on" "$T/ms1.txt" && grep -q "are set to 0 dB" "$T/ms1.txt" &&
+    'grep -q "^mixer init: on" "$T/ms1.txt" && grep -q "^  Input 9..12 (Mic/Inst) -> Output 1..12: 30 % each" "$T/ms1.txt" &&
      grep -q "^mixer init: on" "$T/s1.txt" && grep -q "^automation: off" "$T/s1.txt"'
 echo 20 > "$DEVS/$PORT/devnum"; rc=$(cc_event)
 ok "mixer-init on: the next CC connection sets the 204 registers (automation off)" \

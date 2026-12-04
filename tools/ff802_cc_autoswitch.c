@@ -238,9 +238,16 @@ static int run_mixer_status(const ff802_auto_paths *p)
     printf("mixer init: %s (%s/mixer-init)\n", ff802_auto_mode_str(m), p->state_dir);
     printf("mixer writes in this build: %s\n", mixer_backend_str());
     if (m == FF802_AUTO_MODE_ON)
-        printf("on every connection in class-compliant mode: Playback 1/2 -> "
-               "Phones 9/10 are switched off, Playback 1..12 -> Output 1..12 and the "
-               "volumes of Output 1..12 (Analog 1-8, Phones 9-12) are set to 0 dB\n");
+        printf("on every connection in class-compliant mode (configuration %s,\n"
+               "%u registers, sent twice):\n"
+               "  Playback 1..12 -> Output 1..12 (only the same number): 0 dB\n"
+               "  the other 132 routings of the 12 x 12 playback matrix\n"
+               "    (Playback p -> Output o, p != o): off\n"
+               "  volumes of Output 1..12 (Analog 1-8, Phones 9-12): 0 dB\n"
+               "  Input 9..12 (Mic/Inst) -> Output 1..12: 30 %% each (direct monitoring)\n"
+               "not changed: other mixer routings (Playback and Outputs 13..30, line\n"
+               "inputs 1..8), Inst, gain and 48 V\n", FF802_MIXER_INIT_ID,
+               FF802_MIXER_INIT_COUNT);
     else
         printf("the mixer of the Fireface 802 is not changed\n");
     print_file(p->run_dir, "mixer-result", "last mixer initialisation");

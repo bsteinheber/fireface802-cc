@@ -16,7 +16,7 @@
 #   ff802-cc-auto mixer-init dry-run|apply
 #                          run the mixer initialisation once by hand
 #                          (ff802-mixer-init; dry-run sends nothing, apply
-#                          asks for SEND); independent of on/off
+#                          sends at once, no prompt); independent of on/off
 #   ff802-cc-auto input list
 #   ff802-cc-auto input inst <9..12> on|off [apply]
 #                          Inst (TS jack instead of XLR) of the front
