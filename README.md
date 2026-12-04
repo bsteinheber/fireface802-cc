@@ -353,7 +353,7 @@ They never access USB hardware or a real sound card.
 | `ff802-cc enable` (proprietary → CC) with port reset | yes | yes, 2026-11-19 ¹ |
 | `ff802-cc disable` (CC → proprietary) | yes | yes, 2026-11-19 ¹ |
 | manual switching both ways with 0.5.0 | yes | yes, 2026-12-04 |
-| `enable`/`disable`, `ff802-input`/`ff802-mixer-init --apply` **without** typed confirmation (0.6.0) | yes (simulation, no terminal) | pending (final host test) |
+| `enable`/`disable`, `ff802-input`/`ff802-mixer-init --apply` **without** typed confirmation (0.6.0) | yes (simulation, no terminal) | yes, 2026-12-04 (RC1, stdin `/dev/null`; `disable` refused while audio was running) ⁷ |
 | automatic switching `ff802-cc-auto` with port reset | yes | yes, 2026-11-23 and 2026-12-04 (no replugging) |
 | mixer initialisation, 38 registers (`ff802-mixer-init-v3`) | yes | yes, 2026-11-23, two power cycles ⁴ |
 | full 12 x 12 playback matrix, 168 registers (`ff802-mixer-init-v4`) | yes | yes, 2026-11-25, check script and listening test ⁵ |
@@ -363,7 +363,7 @@ They never access USB hardware or a real sound card.
 | Inst (TS jack) of inputs 9–12 with `ff802-input`: on for all four, off/on for 9 and 12 | yes | yes, 2026-12-04 (INST LED, recording) ⁶ |
 | Inst kept over USB reconnect, proprietary ↔ CC and a power cut | – | yes, 2026-12-04 ⁶ |
 | gain knobs of inputs 9–12 | – | yes (Input 10 measured: −26.9 → −47.0 dBFS RMS, −20.1 dB, not calibrated) ⁶ |
-| `ff802-mixer-init --rollback-v5` (36 routings off) | yes | pending |
+| `ff802-mixer-init --rollback-v5` (36 routings off) and restoring v5 | yes | yes, 2026-12-04 (RC1; effect heard on Input 10, the other routings checked by the register list only) ⁷ |
 | UCM profile is loaded by alsa-lib with the real card (T1) | yes | yes, 29/29 checks |
 | six outputs and one input in PipeWire/Plasma (T3) | yes | yes |
 | inputs 9–12 on USB capture channels 9–12 (index 8–11); four mono inputs in PipeWire (0.4.0) | yes | yes, 2026-12-03/04: measured, recorded through the sources (≥ 62 dB to the other sources), `verify PASSED` ⁶ |
@@ -407,6 +407,14 @@ three sources at least 62 dB lower. Analog 3/4 and both headphone outputs
 were heard; Analog 1/2, 5/6 and 7/8 only checked in software this time.
 Records: [docs/hw_results/](docs/hw_results/README.md), details:
 [docs/input_stage.md](docs/input_stage.md) (German).
+⁷ Final hardware test of the release candidate v0.6.0 RC1 (commit
+`bd41d62`) on 2026-12-04: installation, automatic switch and mixer
+initialisation v5 after a power cycle, `ff802-cc disable`/`enable` and
+`ff802-input`/`ff802-mixer-init --apply` with stdin from `/dev/null` (no
+prompt), `--rollback-v5` and restoration of v5, recording at Input 10 (the
+other three sources at least 47 dB lower), `ff802-t3-host.sh verify`
+passed. The LED going off with `--inst 12 off` was not explicitly
+confirmed in this run (it was in the development test).
 
 ---
 
@@ -427,7 +435,8 @@ Records: [docs/hw_results/](docs/hw_results/README.md), details:
   or installing an older package leaves the values in the unit as they
   are. For the way back from 0.3.0 to 0.2.1 there is a targeted rollback
   of the 36 routings of Input 10-12 (`ff802-mixer-init --rollback-v5`,
-  [section 8](#8-installation)); the twelve Input 9 routings and Inst stay.
+  [section 8](#8-installation)); the twelve Input 9 routings and Inst stay,
+  and no earlier mixer state of the unit is restored.
 - **Summing in direct monitoring (calculated, not measured):** each
   input is at 30 % on every output; four inputs at full scale at the same
   time add up to 120 % (+1.6 dBFS), with music at 0 dB on top up to
@@ -486,7 +495,15 @@ Records: [docs/hw_results/](docs/hw_results/README.md), details:
 - No command asks for confirmation any more (0.6.0): `ff802-cc enable`,
   `ff802-cc disable`, `ff802-mixer-init --apply` and
   `ff802-input --apply` act at once. Without `--apply`, `ff802-input` and
-  `ff802-mixer-init` only do a dry run.
+  `ff802-mixer-init` only do a dry run. Permissions are unchanged (`sudo`
+  for `ff802-cc`, polkit for `ff802-cc-auto on/off`). The historical
+  hardware test programs in `tools/hw-test/` (never installed) still ask
+  for a typed confirmation.
+- Direct monitoring happens inside the unit: what you hear from Input
+  9-12 does not pass through PipeWire, so it is not shown in the level
+  meters of Plasma and the Plasma volume does not change it (use the
+  headphone/volume knobs on the unit). This is how the hardware signal
+  path works, not an error.
 - The volume in Plasma only controls the digital level. The mixer in the
   unit can additionally amplify or attenuate behind it.
 - WirePlumber restores remembered volumes (including 100 %) after every
@@ -713,8 +730,11 @@ ff802-input --inst 10 off --apply     # back to the XLR socket
 ff802-cc-auto input inst 10 on apply  # the same through ff802-cc-auto
 ```
 
-Check the INST LED of the input after each write (nothing can be read
-back). The gain is set with the knobs on the unit; 48 V is never
+Run `ff802-input` (and `ff802-mixer-init`) as the logged-in desktop user:
+they need the ALSA sequencer (`/dev/snd/seq`), which a separate
+administrator account without a desktop session cannot open (then nothing
+is sent). Check the INST LED of the input after each write (nothing can
+be read back). The gain is set with the knobs on the unit; 48 V is never
 switched by this project. The recording level of the sources "Analog
 Input 9..12" in Plasma is a software level; the direct monitoring level
 is fixed by the mixer initialisation (30 %).

@@ -3,7 +3,8 @@
 > **Stand 2026-12-04:** veröffentlicht ist Release **v0.5.0** (Tag
 > `v0.5.0`, Commit `4edaf73`). In Vorbereitung: Release **v0.6.0** mit
 > `ff802-cc` 0.6.0, `ff802-cc-auto` 0.3.0 und `ff802-ucm-profile` 0.4.0
-> (Release-Kandidaten gebaut, abschließende Host-Prüfung ausstehend).
+> (Release-Kandidat RC1 am Gerät abgenommen, 2026-12-04; finale Pakete in
+> `build-release-v0.6.0/`).
 >
 > Zum Release v0.5.0: `ff802-cc-auto` 0.2.1 ersetzt den nicht
 > veröffentlichten ersten Release-Kandidaten 0.2.0 (Mixer v3), der am

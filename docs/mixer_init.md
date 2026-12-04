@@ -70,8 +70,8 @@ es gibt kein Rückgängig.
 | **Folge von 38 Nachrichten** (v3) | **am Gerät**: dev5 mit einem Durchgang unvollständig wirksam (Playback → Phones), dev6 mit zwei Durchgängen bestanden ([mixer_v3_integration.md](mixer_v3_integration.md)) |
 | **Folge von 168 Nachrichten** (v4, vollständige 12×12-Matrix) | **am Gerät** (2026-11-25, `0.2.1~dev1`, zwei Durchgänge): Prüfskript bestanden, Playback 3/4 nur noch auf Analog 3/4 ([mixer_v4.md](mixer_v4.md)) |
 | Input 10–12 → alle zwölf Ausgänge, **Folge von 204 Nachrichten** (v5) | **am Gerät** (2026-12-04, `0.3.0~dev1`, zweimal, nach Neuverbindung, Software-Moduswechsel und Stromunterbrechung; Direct Monitoring aller vier Eingänge gehört, [input_stage.md](input_stage.md)) |
-| `--rollback-v5` (36 Nachrichten, Input 10–12 aus) | **nur simuliert** |
-| `--apply` ohne Bestätigungsabfrage (0.3.0) | **nur simuliert** (ohne Terminal) |
+| `--rollback-v5` (36 Nachrichten, Input 10–12 aus) | **am Gerät** (2026-12-04, RC1): 36/36 gesendet, Wirkung an Input 10 gehört; die übrigen Routings nur über Registerliste und Übertragung geprüft |
+| `--apply` ohne Bestätigungsabfrage (0.3.0) | **am Gerät** (2026-12-04, RC1, stdin `/dev/null`): 204/204 in einem Durchgang |
 | Lauf im systemd-Dienst (Härtung, `DeviceAllow=char-alsa`, Boot) | **nur simuliert** (Dienstaufruf mit Simulationsbuild, `systemd-analyze`) |
 | Wartezeiten, Sperre, gleichzeitige Ereignisse, Fehlerfälle, Benachrichtigung | **nur simuliert** |
 | Paketbau, Installation, Upgrade, Entfernung | in isolierter Wurzel getestet, nicht auf dem Host |

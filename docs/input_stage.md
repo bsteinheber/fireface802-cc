@@ -173,6 +173,12 @@ ff802-cc-auto input inst <9..12> on|off [apply]   dasselbe über ff802-cc-auto
 | **Aufnahmepegel** | Quelle „Analog Input 9…12“ in Plasma/PipeWire | nur das aufgenommene Signal (Software-Lautstärke) | PipeWire |
 | **Direct Monitoring** | interner Mixer: Input → Ausgänge mit 30 %, danach Ausgangspegel und Kopfhörerregler am Gerät | nur das Gehörte, latenzfrei; nicht die Aufnahme | Mixer-Initialisierung (fest) |
 
+Direct Monitoring läuft vollständig im Gerät. Das Signal erscheint deshalb
+nicht in den Pegelanzeigen von KDE/PipeWire (die zeigen nur, was die
+Programme abspielen), und die Lautstärke eines Ausgangs in KDE ändert es
+nicht. Das ist der Signalweg der Hardware, kein Fehler; eine Anzeige oder
+ein Software-Monitoring ist bewusst nicht vorgesehen.
+
 ### 3.4 Automatische Tests
 
 | Test | Inhalt |
@@ -231,10 +237,61 @@ auf Wunsch des Anwenders nicht durchgeführt.
 **Grenzen:** ein Gerät, ein Instrument, ein Eingang zur Zeit (Summierung
 nicht geprüft); Analog 1/2, 5/6, 7/8 diesmal nur softwareseitig geprüft;
 Pegel gehört bzw. digital gemessen, nicht analog. Die Abfragen-freien
-Befehle und `--rollback-v5` von 0.6.0 sind noch nicht am Gerät geprüft
-(Abschnitt 5).
+Befehle und `--rollback-v5` von 0.6.0 hat erst die Abnahme des
+Release-Kandidaten geprüft (Abschnitt 5).
 
-## 5. Abschließende Host-Prüfung der Release-Kandidaten (v0.6.0)
+## 5. Abschließende Host-Prüfung des Release-Kandidaten v0.6.0 RC1
+
+**Bestanden am 2026-12-04** (Anwender) mit `build-release-v0.6.0-rc1/`
+(Commit `bd41d62`). Protokolle:
+[hw_results/ff802-rc1-hwtest-20261204.txt](hw_results/ff802-rc1-hwtest-20261204.txt),
+[hw_results/ff802-t3-verify-rc1-20261204.txt](hw_results/ff802-t3-verify-rc1-20261204.txt);
+Rohdaten im lokalen Archiv `build-archive-rc1-20261204/`.
+
+- Prüfsummen der drei RC1-Pakete und der drei Pakete von v0.5.0 (Rückweg)
+  bestanden; Installation erfolgreich; Automatik- und Mixer-Einstellungen
+  blieben erhalten.
+- Nach Aus- und Einschalten bei bestehender USB-Verbindung: automatische
+  CC-Umschaltung, Port-Reset, Wiedererkennung, Mixer-Initialisierung v5
+  zweimal mit 204 Registern (`0xCB67AE61`, Basis v4 `0xC43D2879`); kein
+  Inst- oder 48-V-Register geschrieben. Die einmal ausgebliebene
+  Initialisierung (Abschnitt 7) trat nicht wieder auf.
+- Manuell: Automatik aus; `sudo ff802-cc disable < /dev/null` bei
+  laufender Wiedergabe **verweigert, nichts übertragen**; nach Ende der
+  Wiedergabe CC-Deaktivierung erfolgreich; `sudo ff802-cc enable <
+  /dev/null` mit Port-Reset erfolgreich; Automatik wieder an. Keine
+  Rückfrage, kein Umstecken nötig.
+- `ff802-input --inst 12 off --apply < /dev/null` und `… on --apply`: je
+  genau ein Wert auf `0x0B09`, keine Rückfrage; die INST-LED leuchtete nach
+  `on`. Das Erlöschen bei `off` wurde in diesem Lauf nicht ausdrücklich
+  bestätigt (im Entwicklungstest schon, Abschnitt 4). Ein erster Versuch
+  unter dem getrennten Administratorkonto scheiterte wie erwartet am
+  fehlenden Zugriff auf `/dev/snd/seq`; dabei wurde nichts übertragen.
+  Die Zugriffsrechte bleiben unverändert: `ff802-input` und
+  `ff802-mixer-init` laufen als angemeldeter Desktop-Benutzer.
+- `ff802-mixer-init --apply < /dev/null`: 204/204, ein Durchgang, keine
+  Rückfrage, keine Fehler.
+- `--rollback-v5 --dry-run`: genau 36 Register (Input 10–12 →
+  Ausgänge), alle `0x0000`, Prüfsumme `0xCDDC2EE5`, nichts gesendet;
+  `--apply`: 36/36, Bass an Input 10 danach nicht mehr im Kopfhörer. Die
+  übrigen 35 Routings nur über Registerliste und Übertragung geprüft.
+- `ff802-cc-auto mixer-init apply < /dev/null`: 204/204, Bass an Input 10
+  wieder zu hören.
+- Aufnahme (`ff802-inputs-hwtest.sh record 10 6`): Input 10 −39,1 dBFS
+  RMS, Input 9 −86,5 (47,4 dB Abstand), Input 11 −99,1 (60,0 dB), Input 12
+  −100,5 (61,4 dB); „passed“.
+- `ff802-t3-host.sh verify`: PASSED (2026-12-04T10:30:18Z), Profil 0.4.0,
+  sechs Stereoausgänge (AUX0…AUX11) und vier Mono-Eingänge (AUX8…AUX11)
+  wie vorgesehen. Lautstärken und Standardausgang (zum Testzeitpunkt
+  Analog Output 3/4) sind Benutzereinstellungen.
+- `ff802-cc-auto status` / `mixer-init status`: Automatik und
+  Initialisierung an, CC-Modus, nichts ausstehend, keine Reset-Sperre,
+  letzte Initialisierung `done`, v5 204/204 zweimal, Basis v4 168
+  `0xC43D2879`; alle Komponenten vorhanden. Die Statusbeschreibung der
+  Initialisierung war dabei noch die von v2; sie ist für das finale
+  Release korrigiert (nur Text).
+
+Der Prüfplan, wie er ausgeführt wurde:
 
 Pakete in `build-release-v0.6.0-rc1/`, Rückweg `build-release-v0.5.0-rc2/`.
 Lautsprecher leise, Kopfhörer leise, an den XLR-Buchsen 9–12 nichts.
@@ -287,7 +344,13 @@ sudo apt install --allow-downgrades ./ff802-cc_0.5.0_amd64.deb \
 - Input 9 auf allen Ausgängen (30 %) und die Playback-Matrix bleiben wie in
   v4. Nur `ff802-ucm-profile` 0.3.1 zurück: „Analog Input 1/2“ statt der
   vier Mono-Quellen (Fireface danach einmal neu verbinden).
-- Das Rollback ist automatisch getestet, am Gerät noch nicht.
+- Das Rollback ist automatisch getestet und am Gerät mit RC1 exemplarisch
+  bestätigt (Input 10, Abschnitt 5).
+- Das Rollback stellt **keinen** früheren Mixerzustand des Geräts wieder
+  her: Es schaltet genau die 36 von v5 hinzugefügten Routings aus. Was
+  vor v5 auf diesen Registern stand (etwa aus TotalMix FX), ist nicht
+  bekannt und wird nicht zurückgeholt; Inst, Gain und 48 V bleiben, wie sie
+  sind.
 
 ## 7. Fehlersuche: einmalig ausgebliebene Initialisierung
 

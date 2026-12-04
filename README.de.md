@@ -355,7 +355,7 @@ Kubuntu 26.04.1 durchgeführt.
 | `ff802-cc enable` (proprietär → CC) mit Port-Reset | ja | ja, 2026-11-19 ¹ |
 | `ff802-cc disable` (CC → proprietär) | ja | ja, 2026-11-19 ¹ |
 | manuelle Umschaltung in beide Richtungen mit 0.5.0 | ja | ja, 2026-12-04 |
-| `enable`/`disable`, `ff802-input`/`ff802-mixer-init --apply` **ohne** Bestätigungseingabe (0.6.0) | ja (Simulation, ohne Terminal) | ausstehend (abschließender Host-Test) |
+| `enable`/`disable`, `ff802-input`/`ff802-mixer-init --apply` **ohne** Bestätigungseingabe (0.6.0) | ja (Simulation, ohne Terminal) | ja, 2026-12-04 (RC1, stdin `/dev/null`; `disable` bei laufendem Audio verweigert) ⁷ |
 | automatische Umschaltung `ff802-cc-auto` mit Port-Reset | ja | ja, 2026-11-23 und 2026-12-04 (ohne Umstecken) |
 | Mixer-Initialisierung, 38 Register (`ff802-mixer-init-v3`) | ja | ja, 2026-11-23, zweimal aus- und eingeschaltet ⁴ |
 | vollständige 12×12-Playback-Matrix, 168 Register (`ff802-mixer-init-v4`) | ja | ja, 2026-11-25, Prüfskript und Hörprüfung ⁵ |
@@ -365,7 +365,7 @@ Kubuntu 26.04.1 durchgeführt.
 | Inst (TS-Klinke) der Eingänge 9–12 mit `ff802-input`: an für alle vier, aus/an für 9 und 12 | ja | ja, 2026-12-04 (INST-LED, Aufnahme) ⁶ |
 | Inst bleibt bei USB-Neuverbindung, proprietär ↔ CC und Stromunterbrechung | – | ja, 2026-12-04 ⁶ |
 | Gain-Regler der Eingänge 9–12 | – | ja (Input 10 gemessen: −26,9 → −47,0 dBFS RMS, −20,1 dB, nicht kalibriert) ⁶ |
-| `ff802-mixer-init --rollback-v5` (36 Routings aus) | ja | ausstehend |
+| `ff802-mixer-init --rollback-v5` (36 Routings aus) und Wiederherstellung von v5 | ja | ja, 2026-12-04 (RC1; Wirkung an Input 10 gehört, die übrigen Routings nur über die Registerliste geprüft) ⁷ |
 | UCM-Profil wird von alsa-lib mit der echten Karte geladen (T1) | ja | ja, 29/29 Prüfungen |
 | sechs Ausgänge und ein Eingang in PipeWire/Plasma (T3) | ja | ja |
 | Eingänge 9–12 auf USB-Aufnahmekanälen 9–12 (Index 8–11); vier Mono-Eingänge in PipeWire (0.4.0) | ja | ja, 2026-12-03/04: gemessen, über die Quellen aufgenommen (≥ 62 dB Abstand zu den übrigen Quellen), `verify PASSED` ⁶ |
@@ -412,6 +412,15 @@ Analog 3/4 und beide Kopfhörerausgänge wurden gehört; Analog 1/2, 5/6 und
 7/8 diesmal nur softwareseitig geprüft. Protokolle:
 [docs/hw_results/](docs/hw_results/README.md), Einzelheiten:
 [docs/input_stage.md](docs/input_stage.md).
+⁷ Abschließender Hardwaretest des Release-Kandidaten v0.6.0 RC1 (Commit
+`bd41d62`) am 2026-12-04: Installation, automatische Umschaltung und
+Mixer-Initialisierung v5 nach Aus- und Einschalten, `ff802-cc
+disable`/`enable` und `ff802-input`/`ff802-mixer-init --apply` mit stdin
+aus `/dev/null` (ohne Rückfrage), `--rollback-v5` und Wiederherstellung
+von v5, Aufnahme an Input 10 (die übrigen drei Quellen mindestens 47 dB
+leiser), `ff802-t3-host.sh verify` bestanden. Das Erlöschen der LED bei
+`--inst 12 off` wurde in diesem Lauf nicht ausdrücklich bestätigt (im
+Entwicklungstest schon).
 
 ---
 
@@ -432,7 +441,8 @@ Analog 3/4 und beide Kopfhörerausgänge wurden gehört; Analog 1/2, 5/6 und
   unverändert. Für den Rückweg von 0.3.0 auf 0.2.1 gibt es ein gezieltes
   Rollback der 36 Routings von Input 10–12
   (`ff802-mixer-init --rollback-v5`, [Abschnitt 8](#8-installation)); die
-  zwölf Input-9-Routings und Inst bleiben.
+  zwölf Input-9-Routings und Inst bleiben, und ein früherer Mixerzustand des
+  Geräts wird nicht wiederhergestellt.
 - **Summierung beim Direct Monitoring (berechnet, nicht gemessen):** Jeder
   Eingang liegt mit 30 % auf jedem Ausgang; vier voll ausgesteuerte
   Eingänge gleichzeitig ergeben 120 % (+1,6 dBFS), mit Musik bei 0 dB bis
@@ -489,7 +499,15 @@ Analog 3/4 und beide Kopfhörerausgänge wurden gehört; Analog 1/2, 5/6 und
 - Kein Befehl fragt mehr nach einer Bestätigung (0.6.0): `ff802-cc
   enable`, `ff802-cc disable`, `ff802-mixer-init --apply` und
   `ff802-input --apply` handeln sofort. Ohne `--apply` machen
-  `ff802-input` und `ff802-mixer-init` nur einen Probelauf.
+  `ff802-input` und `ff802-mixer-init` nur einen Probelauf. Die Rechte sind
+  unverändert (`sudo` für `ff802-cc`, polkit für `ff802-cc-auto on/off`).
+  Die historischen Hardwaretest-Programme in `tools/hw-test/` (nie
+  installiert) fragen weiterhin nach einer Bestätigung.
+- Direct Monitoring geschieht im Gerät: Was man von Input 9–12 hört, läuft
+  nicht durch PipeWire. Es erscheint deshalb nicht in den Pegelanzeigen
+  von Plasma, und die Lautstärke in Plasma ändert es nicht (dafür die
+  Kopfhörer- bzw. Lautstärkeregler am Gerät). Das ist der Signalweg der
+  Hardware, kein Fehler.
 - Die Lautstärke in Plasma regelt nur den digitalen Pegel. Der Mixer im
   Gerät kann dahinter zusätzlich verstärken oder abschwächen.
 - Gemerkte Lautstärken (auch 100 %) stellt WirePlumber nach jedem
@@ -716,8 +734,11 @@ ff802-input --inst 10 off --apply     # zurück auf die XLR-Buchse
 ff802-cc-auto input inst 10 on apply  # dasselbe über ff802-cc-auto
 ```
 
-Nach jedem Schreiben die INST-LED des Eingangs ansehen (nichts ist
-rücklesbar). Den Gain stellt man an den Reglern am Gerät ein; 48 V
+`ff802-input` (und `ff802-mixer-init`) als angemeldeter Desktop-Benutzer
+ausführen: Sie brauchen den ALSA-Sequencer (`/dev/snd/seq`), den ein
+getrenntes Administratorkonto ohne Desktop-Sitzung nicht öffnen kann (dann
+wird nichts gesendet). Nach jedem Schreiben die INST-LED des Eingangs
+ansehen (nichts ist rücklesbar). Den Gain stellt man an den Reglern am Gerät ein; 48 V
 schaltet dieses Projekt nie. Der Aufnahmepegel der Quellen „Analog Input
 9…12“ in Plasma ist ein Software-Pegel; der Pegel des Direct Monitoring
 ist durch die Mixer-Initialisierung fest (30 %).

@@ -1,0 +1,24 @@
+Final hardware test of the release candidate v0.6.0 RC1 (commit bd41d62),
+Fireface 802 (24047128), Kubuntu 26.04.1, packages ff802-cc 0.6.0,
+ff802-cc-auto 0.3.0, ff802-ucm-profile 0.4.0 (build-release-v0.6.0-rc1).
+Run on the host by the user on 2026-12-04, after --rollback-v5 --apply and
+the restoration of v5 (ff802-cc-auto mixer-init apply), with
+tools/hw-test/ff802-inputs-hwtest.sh record 10 6 (the four mono sources
+recorded at the same time, pw-record --raw s32 mono, 6 s), a bass at
+input 10, Inst on. Evaluated in the dev container with
+tools/hw-test/ff802-capture-levels.sh. Not a calibrated measurement.
+
+source            peak (dBFS)  RMS (dBFS)  distance to Analog Input 10
+Analog Input 9       -73.7        -86.5    47.4 dB
+Analog Input 10      -24.6        -39.1    -
+Analog Input 11      -85.1        -99.1    60.0 dB
+Analog Input 12      -86.5       -100.5    61.4 dB
+
+Result of the script: passed: signal of input 10 only on Analog Input 10
+
+SHA-256 of the raw files (folder build-diag-inputs/hwtest-20261204-112933,
+also in the archive build-archive-rc1-20261204/, not in the repository):
+  53ae353b1155375af35e7857a55f647db7c719e48c43f8e3393688d9d863b189  hwtest-20261204-112933/in10-src10.raw
+  29c1e870261dbc329e67332f7f0d4319bb46796f8abc2decae2e905db3f15b02  hwtest-20261204-112933/in10-src11.raw
+  71b20ada1ecce63f07c7ebb1ce27e10ff382bab55a39e0a17c8f5d9f9e6a6a02  hwtest-20261204-112933/in10-src12.raw
+  58f727489c8037c132afd5c7eb3252cddb25179236880b86594ba07538c65b10  hwtest-20261204-112933/in10-src9.raw

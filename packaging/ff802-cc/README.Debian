@@ -24,8 +24,8 @@ again right before the one transfer. Since 0.6.0 there is no typed
 confirmation (ENABLE/DISABLE) and no terminal is needed: the command
 itself authorises the write. Nothing is ever retried. Both directions
 were tested on the device on 2026-11-19 and 2026-12-04 (with the
-confirmation of 0.5.0); the version without it is still to be tested on
-the unit.
+confirmation of 0.5.0); the version without it on 2026-12-04 (release
+candidate of 0.6.0, stdin from /dev/null).
 
 Exit status: 0 done, 1 no unit or several, 2 usage error, 3 precondition
 not met (nothing sent), 4 transfer failed, 5 not sent (final re-check

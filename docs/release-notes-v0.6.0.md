@@ -55,7 +55,10 @@ write. All technical checks stay: device identity and descriptors, the
 hub port, the automation state, running audio, register allow-lists, the
 lock, the MIDI port and card, and a final re-check right before sending;
 every write is sent once and never retried. Without `--apply`,
-`ff802-input` and `ff802-mixer-init` only do a dry run.
+`ff802-input` and `ff802-mixer-init` only do a dry run. Permissions are
+unchanged (`sudo` for `ff802-cc`, polkit for `ff802-cc-auto on/off`). The
+historical hardware test programs in `tools/hw-test/` (not installed)
+still ask for a typed confirmation.
 Exit codes: `ff802-cc` no longer uses 2 for "no terminal"; 5 now means
 "the final re-check before sending failed" (or writes disabled).
 
@@ -78,13 +81,26 @@ does not write the 36 routings of Input 10-12. Before downgrading, run
   manual and automatic switching; mixer initialisation v5 twice after
   reconnect, software mode switch and power cut; six outputs, volumes and
   default output unchanged.
-- Not yet on the unit: the commands without confirmation and
-  `--rollback-v5` (final host test of the release candidates).
+- On the unit (2026-12-04, release candidate RC1 = these packages built
+  from commit `bd41d62`): installation; automatic switch, port reset and
+  mixer initialisation v5 twice after a power cycle; `ff802-cc disable`
+  (refused while audio was running, then done) and `enable` with port
+  reset, both with stdin from `/dev/null`; `ff802-input --inst 12
+  off|on --apply` and `ff802-mixer-init --apply` without prompt;
+  `--rollback-v5` (Input 10 no longer heard) and restoration of v5;
+  recording at Input 10 (other sources at least 47 dB lower);
+  `ff802-t3-host.sh verify` passed.
 
 ## Known limitations
 
 - The mixer is never read; nothing can be read back from the unit. The
   INST LED is the only display of the Inst state.
+- Direct monitoring happens inside the unit: it is not shown in the level
+  meters of the desktop and not changed by the desktop volume.
+- `--rollback-v5` switches off exactly the 36 routings added by v5; it does
+  not restore any earlier mixer state of the unit.
+- `ff802-input` and `ff802-mixer-init` need the ALSA sequencer: run them as
+  the logged-in desktop user.
 - Summing in direct monitoring is calculated, not measured: four inputs
   at full scale give +1.6 dBFS per output, with music at 0 dB up to
   +6.8 dBFS. Only one input at a time was tested; the internal headroom

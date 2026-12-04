@@ -1,0 +1,43 @@
+=== 2026-12-04T10:30:18Z verify
+ok   ff802-ucm-profile installed (0.4.0)
+ok   Fireface 802 in CC mode: card 1
+--- Fireface sinks (name | description | split | raw volume | mute)
+  alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Line4__sink | Fireface 802 (24047128) Analog Output 7/8 | [AUX6,AUX7] | 11141 | no
+  alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Line3__sink | Fireface 802 (24047128) Analog Output 5/6 | [AUX4,AUX5] | 16384 | no
+  alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Line2__sink | Fireface 802 (24047128) Analog Output 3/4 | [AUX2,AUX3] | 33423 | no
+  alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Line1__sink | Fireface 802 (24047128) Analog Output 1/2 | [AUX0,AUX1] | 36045 | no
+  alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Headphones2__sink | Fireface 802 (24047128) Headphones Output 11/12 | [AUX10,AUX11] | 36045 | no
+  alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Headphones1__sink | Fireface 802 (24047128) Headphones Output 9/10 | [AUX8,AUX9] | 43254 | no
+ok   exactly six Fireface sinks, all from the HiFi split profile
+ok   Line1: Analog Output 1/2, split [AUX0,AUX1]
+info Line1 volume 55 % (mute: no) (user setting)
+ok   Line2: Analog Output 3/4, split [AUX2,AUX3]
+info Line2 volume 50 % (mute: no) (user setting)
+ok   Line3: Analog Output 5/6, split [AUX4,AUX5]
+info Line3 volume 25 % (mute: no) (user setting)
+ok   Line4: Analog Output 7/8, split [AUX6,AUX7]
+info Line4 volume 16 % (mute: no) (user setting)
+ok   Headphones1: Headphones Output 9/10, split [AUX8,AUX9]
+info Headphones1 volume 66 % (mute: no) (user setting)
+ok   Headphones2: Headphones Output 11/12, split [AUX10,AUX11]
+info Headphones2 volume 55 % (mute: no) (user setting)
+--- Fireface sources (name | description | split)
+  alsa_input.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Mic4__source | Fireface 802 (24047128) Analog Input 12 | [AUX11]
+  alsa_input.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Mic3__source | Fireface 802 (24047128) Analog Input 11 | [AUX10]
+  alsa_input.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Mic2__source | Fireface 802 (24047128) Analog Input 10 | [AUX9]
+  alsa_input.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Mic1__source | Fireface 802 (24047128) Analog Input 9 | [AUX8]
+ok   exactly four Fireface sources (mono inputs 9..12)
+ok   Mic1: Analog Input 9, split [AUX8]
+ok   Mic2: Analog Input 10, split [AUX9]
+ok   Mic3: Analog Input 11, split [AUX10]
+ok   Mic4: Analog Input 12, split [AUX11]
+--- Fireface card: alsa_card.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00
+info stored Fireface route volumes above 40 % (user setting): alsa_card.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00:output:\oOut\c\sLine2={"mute":false, "latencyOffsetNsec":0, "channelMap":["FL", "FR"], "channelVolumes":[0.132647, 0.132647]}
+alsa_card.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00:output:\oOut\c\sHeadphones1={"channelVolumes":[0.287501, 0.287501], "mute":false, "channelMap":["FL", "FR"], "latencyOffsetNsec":0}
+alsa_card.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00:output:\oOut\c\sHeadphones2={"latencyOffsetNsec":0, "mute":false, "channelMap":["FL", "FR"], "channelVolumes":[0.166378, 0.166378]}
+alsa_card.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00:output:\oOut\c\sLine1={"channelVolumes":[0.166378, 0.166378], "latencyOffsetNsec":0, "channelMap":["FL", "FR"], "mute":false}
+--- default sink: alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Line2__sink
+ok   default sink exists: alsa_output.usb-RME_Fireface_802__24047128__B0CD044C8E751C8-00.HiFi__Line2__sink (user choice)
+info other audio devices: 7 (not required)
+verify PASSED (verify-01)
+info normal operation: volumes and default are not limited; for commissioning use 'tools/hw-test/ff802-t3-host.sh check'

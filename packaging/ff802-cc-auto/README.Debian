@@ -181,7 +181,10 @@ unit (2026-12-04: on for 9..12, off/on for 9 and 12). Check the TS (INST)
 LED after each write: nothing can be read back and nothing is stored by
 the program. The unit keeps Inst over USB reconnects, proprietary <-> CC
 mode changes and a power cut (tested). The mixer initialisation does not
-set Inst. --apply authorises the write; there is no prompt.
+set Inst. --apply authorises the write; there is no prompt. Run ff802-input and
+ff802-mixer-init as the logged-in desktop user: they need the ALSA
+sequencer (/dev/snd/seq); an administrator account without a desktop
+session cannot open it, and then nothing is sent.
 
 Gain, Inst, recording level and direct monitoring are four separate
 things: the gain knob sets the analog level (recording and monitoring),
@@ -205,7 +208,9 @@ mode and this package still installed:
   ff802-mixer-init --rollback-v5 --apply     Input 10..12 -> Output 1..12 off
 
 Exactly these 36 registers with 0x0000 (checksum 0xCDDC2EE5), once; not
-Input 9, not the playback matrix, not Inst or 48 V. Then install 0.2.1;
+Input 9, not the playback matrix, not Inst or 48 V. It does not restore
+any earlier mixer state of the unit (what was on these registers before v5
+is not known). Then install 0.2.1;
 with the automatic initialisation on, the next connection sets v4 (168).
 Inst stays as set; switch it off before with ff802-input if wanted.
 
