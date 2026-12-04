@@ -23,8 +23,10 @@
 | `sudo ff802-cc enable --no-port-reset` | `2a39:3fcd` | wie bisher, ohne Port-Reset | nach Trennen von Hand `0424:3fdd` |
 | `sudo ff802-cc disable` | `0424:3fdd` (CC) | Interface 3 (USB-MIDI), Bulk OUT `0x07`, 16 Byte | sofort `2a39:3fcd`, ohne Reset |
 
-Beide Befehle brauchen ein interaktives Terminal und das Bestätigungswort
-(`ENABLE` bzw. `DISABLE`). Sie laufen mit `sudo`, wie die Hardwaretests.
+Seit 0.6.0 brauchen beide Befehle **kein** Terminal und kein
+Bestätigungswort mehr (bis 0.5.0: `ENABLE` bzw. `DISABLE`); der Befehl
+selbst ist die Freigabe. Alle Prüfungen bleiben. Sie laufen mit `sudo`,
+wie die Hardwaretests.
 Es gibt keine udev-Regel und keine polkit-Konfiguration dafür.
 
 ## Disable
@@ -66,9 +68,9 @@ F0 00 20 0D 10 00  7E 7F 13 6A 0B  F7                    SysEx, Hersteller 00 20
    - genau ein `0424:3fdd` an Bus und Adresse aus der Vorprüfung
    - Deskriptor von Interface 3 (`0x07`, Bulk, 512 Byte)
    - Gerät öffnen; den Kerneltreiber nur protokollieren
-4. **Bestätigung:** Ziel und die 16 Bytes werden angezeigt, dann `DISABLE`
-   eintippen.
-5. **Erneute Prüfung danach:** die ganze Vorprüfung, derselbe Anschluss,
+4. **Anzeige:** Ziel und die 16 Bytes werden angezeigt (bis 0.5.0 danach
+   `DISABLE` eintippen; seit 0.6.0 keine Eingabe).
+5. **Erneute Prüfung direkt vor dem Senden:** die ganze Vorprüfung, derselbe Anschluss,
    dasselbe Gerät wie in libusb, genau diese Bytes.
 6. **Beanspruchen von Interface 3 mit libusb-Auto-Detach.** libusb löst
    `snd-usb-audio` nur von diesem Interface. Die ALSA-Karte des Fireface
@@ -118,8 +120,9 @@ unverändert.
    Der Port gilt nur, wenn sein Link `device` auf genau dieses Gerät zeigt
    (`realpath` gleich) und das Attribut `disable` existiert. Ein Port mit
    einem anderen Gerät oder ohne Link wird abgelehnt.
-2. **Bestätigung:** Der Text nennt den Port. Nach `ENABLE` muss das von
-   libusb gewählte Gerät das vorab geprüfte sein.
+2. **Letzte Prüfung:** Der Text nennt den Port; das von libusb gewählte
+   Gerät muss das vorab geprüfte sein (bis 0.5.0 erst nach Eingabe von
+   `ENABLE`; seit 0.6.0 ohne Eingabe).
 3. **Übertragung wie bisher** (`01 00 44 BD`).
 4. **Vor dem Schreiben noch einmal prüfen:** derselbe Kernelname, Bus,
    Gerätenummer und USB-ID, und der Port gehört weiter zu diesem Gerät.

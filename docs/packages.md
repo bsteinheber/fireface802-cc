@@ -1,20 +1,27 @@
 # Pakete: Übersicht, Versionen, Bau, Installation, Rückbau
 
-> **Stand 2026-12-03:** veröffentlicht ist Release **v0.5.0** (Tag
-> `v0.5.0`, Commit `4edaf73`) mit `ff802-cc` 0.5.0, `ff802-cc-auto` 0.2.1
-> und `ff802-ucm-profile` 0.3.1. In Entwicklung (nicht veröffentlicht):
-> `ff802-ucm-profile` **0.4.0~dev1** mit den Front-Eingängen 9–12 als vier
-> Mono-Quellen statt „Analog Input 1/2“
-> ([audio_inputs.md](audio_inputs.md)); am Gerät getestet (2026-12-03).
-> Außerdem `ff802-cc-auto` **0.3.0~dev1**: Mixer v5 (204 Register, Input
-> 9–12 auf alle Ausgänge) und das Programm `ff802-input` (Inst der
-> Eingänge 9–12); Hardwaretest ausstehend ([input_stage.md](input_stage.md)).
+> **Stand 2026-12-04:** veröffentlicht ist Release **v0.5.0** (Tag
+> `v0.5.0`, Commit `4edaf73`). In Vorbereitung: Release **v0.6.0** mit
+> `ff802-cc` 0.6.0, `ff802-cc-auto` 0.3.0 und `ff802-ucm-profile` 0.4.0
+> (Release-Kandidaten gebaut, abschließende Host-Prüfung ausstehend).
 >
 > Zum Release v0.5.0: `ff802-cc-auto` 0.2.1 ersetzt den nicht
 > veröffentlichten ersten Release-Kandidaten 0.2.0 (Mixer v3), der am
 > Gerät eine verbliebene Querverbindung zeigte; 0.2.1 enthält Mixer v4
 > (vollständige 12×12-Playback-Matrix, [mixer_v4.md](mixer_v4.md)), am
 > Gerät getestet als `0.2.1~dev1` (2026-11-25).
+
+## Release v0.6.0 (in Vorbereitung)
+
+| Paket | Version | gegenüber v0.5.0 |
+|---|---|---|
+| `ff802-cc` | 0.6.0 | `enable`/`disable` ohne Bestätigungsabfrage (kein `ENABLE`/`DISABLE`, kein Terminal nötig); alle Prüfungen und die letzte Prüfung vor dem Senden bleiben; Exit 2 nicht mehr für „kein Terminal“, Exit 5 = letzte Prüfung fehlgeschlagen oder Schreiben gesperrt |
+| `ff802-cc-auto` | 0.3.0 | Mixer-Initialisierung v5 (204 Register: Input 9–12 auf alle zwölf Ausgänge); Programm `ff802-input` (Inst der Eingänge 9–12, nie 48 V); `--apply` ohne Bestätigungsabfrage; `ff802-mixer-init --rollback-v5`; am Gerät getestet als 0.3.0~dev1 |
+| `ff802-ucm-profile` | 0.4.0 | vier Mono-Quellen „Analog Input 9…12“ (AUX8–AUX11) statt „Analog Input 1/2“; Ausgänge unverändert; am Gerät getestet als 0.4.0~dev1 |
+
+Release-Notizen: [release-notes-v0.6.0.md](release-notes-v0.6.0.md).
+**Rückweg auf v0.5.0** mit dem Rollback der 36 v5-Routings:
+[input_stage.md](input_stage.md#6-rückweg-v060--v050).
 
 ## Release v0.5.0 (2026-11-25)
 
@@ -78,9 +85,9 @@ Fireface einmal aus- und wieder einstecken.
 
 | Paket | Version | Inhalt | hängt ab von |
 |---|---|---|---|
-| `ff802-ucm-profile` | 0.3.1 (0.4.0~dev1 im Test) | UCM-Profil (sechs Stereo-Ausgänge; bis 0.3.1 ein Stereo-Eingang, ab 0.4.0 die vier Mono-Eingänge 9–12), `ff802-ucm-bind`, udev-Regel für die Bindung an jedem Port | `alsa-ucm-conf`, `libasound2t64` |
-| `ff802-cc-auto` | 0.2.1 | **automatische** Umschaltung proprietär → CC beim Anschließen mit Port-Reset (T4), optionale Mixer-Initialisierung, `ff802-mixer-init` | `libc6`, `libusb-1.0-0`, `libasound2t64`, `systemd`, `udev` |
-| `ff802-cc` | 0.5.0 | **manuelle** Umschaltung: `ff802-cc enable` (mit USB-Hub-Port-Reset) und `ff802-cc disable`, dazu `ff802-detect` | `libc6`, `libusb-1.0-0` |
+| `ff802-ucm-profile` | 0.4.0 | UCM-Profil (sechs Stereo-Ausgänge, vier Mono-Eingänge 9–12; bis 0.3.1 ein Stereo-Eingang), `ff802-ucm-bind`, udev-Regel für die Bindung an jedem Port | `alsa-ucm-conf`, `libasound2t64` |
+| `ff802-cc-auto` | 0.3.0 | **automatische** Umschaltung proprietär → CC beim Anschließen mit Port-Reset (T4), optionale Mixer-Initialisierung (v5), `ff802-mixer-init`, `ff802-input` | `libc6`, `libusb-1.0-0`, `libasound2t64`, `systemd`, `udev` |
+| `ff802-cc` | 0.6.0 | **manuelle** Umschaltung: `ff802-cc enable` (mit USB-Hub-Port-Reset) und `ff802-cc disable`, dazu `ff802-detect` | `libc6`, `libusb-1.0-0` |
 
 Die Pakete hängen nicht voneinander ab, und keine Datei gehört zu zwei
 Paketen (geprüft in `deb_cc_package`). `ff802-cc` schlägt die beiden
@@ -97,16 +104,16 @@ aus. `ff802-cc disable` wird abgelehnt, solange die Automatik an ist.
 | **Paketversion** | erste Zeile von `packaging/<paket>/changelog` | `dpkg -l`, Dateiname der `.deb` | `ff802-cc 0.5.0`, `ff802-cc-auto 0.2.1` |
 
 Die Paketversion kann von der Projektversion abweichen:
-- `ff802-cc-auto` 0.2.1 enthält Programme mit Projektversion 0.5.0.
-- Eine reine Paketänderung bekäme zum Beispiel `0.5.0-2`.
+- `ff802-cc-auto` 0.3.0 enthält Programme mit Projektversion 0.6.0.
+- Eine reine Paketänderung bekäme zum Beispiel `0.6.0-2`.
 - Der Override der Bauskripte ändert nur die Paketversion, etwa für
   Upgrade-Tests.
 
 ```
 $ ff802-cc --version
-ff802-cc 0.5.0 (git <Revision>, Release, USB writes enabled)
+ff802-cc 0.6.0 (git <Revision>, Release, USB writes enabled)
 $ ff802-detect --version
-ff802-detect 0.5.0 (git <Revision>, Release)
+ff802-detect 0.6.0 (git <Revision>, Release)
 ```
 
 „+dirty“ zeigt den Zustand **beim Konfigurieren**. Ändert man in einem
@@ -119,9 +126,9 @@ frisch aus einem sauberen Checkout konfiguriert.
 
 ```sh
 cmake -S . -B build && cmake --build build
-cmake --build build --target deb       # build/deb/ff802-ucm-profile_0.4.0~dev1_all.deb
-cmake --build build --target deb-auto  # build/deb/ff802-cc-auto_0.2.1_amd64.deb
-cmake --build build --target deb-cc    # build/deb/ff802-cc_0.5.0_amd64.deb
+cmake --build build --target deb       # build/deb/ff802-ucm-profile_0.4.0_all.deb
+cmake --build build --target deb-auto  # build/deb/ff802-cc-auto_0.3.0_amd64.deb
+cmake --build build --target deb-cc    # build/deb/ff802-cc_0.6.0_amd64.deb
 ctest --test-dir build                 # u. a. deb_package, deb_auto_package, deb_cc_package
 ```
 
@@ -154,9 +161,9 @@ Die Pakete stammen aus dem GitHub-Release oder aus einem eigenen Bau;
 vorher `sha256sum -c SHA256SUMS`.
 
 ```sh
-sudo apt install ./ff802-cc_0.5.0_amd64.deb            # Upgrade von 0.4.x
-sudo apt install ./ff802-cc-auto_0.2.1_amd64.deb       # Upgrade von 0.1.x, 0.2.0~devN, 0.2.0 oder 0.2.1~dev1
-sudo apt install ./ff802-ucm-profile_0.3.1_all.deb     # Upgrade von 0.3.0
+sudo apt install ./ff802-cc_0.6.0_amd64.deb            # Upgrade von 0.4.x oder 0.5.0
+sudo apt install ./ff802-cc-auto_0.3.0_amd64.deb       # Upgrade von 0.1.x, 0.2.x oder 0.3.0~dev1
+sudo apt install ./ff802-ucm-profile_0.4.0_all.deb     # Upgrade von 0.3.x oder 0.4.0~dev1
 ff802-cc --version
 ff802-cc-auto status
 ff802-cc-auto mixer-init status

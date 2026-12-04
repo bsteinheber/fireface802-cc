@@ -1,8 +1,10 @@
 # Mixer-Initialisierung im Class-Compliant-Modus
 
-> **Stand 2026-12-03: Konfiguration `ff802-mixer-init-v5` (204 Register,
-> Prüfsumme `0xCB67AE61`), Entwicklungspaket `ff802-cc-auto` 0.3.0~dev1,
-> am Gerät noch nicht geprüft ([input_stage.md](input_stage.md)).** Darin
+> **Stand 2026-12-04: Konfiguration `ff802-mixer-init-v5` (204 Register,
+> Prüfsumme `0xCB67AE61`), Paket `ff802-cc-auto` 0.3.0 (Release v0.6.0), am
+> Gerät getestet 2026-12-04 mit 0.3.0~dev1 ([input_stage.md](input_stage.md)).**
+> Neu in 0.3.0: keine Bestätigungsabfrage (`--apply` genügt) und das
+> Rollback `--rollback-v5`. Darin
 > unverändert enthalten: `ff802-mixer-init-v4` (Einträge 1–168,
 > `0xC43D2879`, Release v0.5.0 mit `ff802-cc-auto` 0.2.1, am Gerät
 > getestet 2026-11-25, [mixer_v4.md](mixer_v4.md)), `ff802-mixer-init-v3` (Einträge 1–38,
@@ -67,7 +69,9 @@ es gibt kein Rückgängig.
 | Input 9 → alle zwölf Ausgänge | **am Gerät** (Integrationstest v3, dev6: auf allen zwölf hörbar, Hörprüfung) |
 | **Folge von 38 Nachrichten** (v3) | **am Gerät**: dev5 mit einem Durchgang unvollständig wirksam (Playback → Phones), dev6 mit zwei Durchgängen bestanden ([mixer_v3_integration.md](mixer_v3_integration.md)) |
 | **Folge von 168 Nachrichten** (v4, vollständige 12×12-Matrix) | **am Gerät** (2026-11-25, `0.2.1~dev1`, zwei Durchgänge): Prüfskript bestanden, Playback 3/4 nur noch auf Analog 3/4 ([mixer_v4.md](mixer_v4.md)) |
-| Input 10–12 → alle zwölf Ausgänge, **Folge von 204 Nachrichten** (v5) | **nur simuliert**; Hardwaretest steht aus ([input_stage.md](input_stage.md)) |
+| Input 10–12 → alle zwölf Ausgänge, **Folge von 204 Nachrichten** (v5) | **am Gerät** (2026-12-04, `0.3.0~dev1`, zweimal, nach Neuverbindung, Software-Moduswechsel und Stromunterbrechung; Direct Monitoring aller vier Eingänge gehört, [input_stage.md](input_stage.md)) |
+| `--rollback-v5` (36 Nachrichten, Input 10–12 aus) | **nur simuliert** |
+| `--apply` ohne Bestätigungsabfrage (0.3.0) | **nur simuliert** (ohne Terminal) |
 | Lauf im systemd-Dienst (Härtung, `DeviceAllow=char-alsa`, Boot) | **nur simuliert** (Dienstaufruf mit Simulationsbuild, `systemd-analyze`) |
 | Wartezeiten, Sperre, gleichzeitige Ereignisse, Fehlerfälle, Benachrichtigung | **nur simuliert** |
 | Paketbau, Installation, Upgrade, Entfernung | in isolierter Wurzel getestet, nicht auf dem Host |
@@ -157,7 +161,8 @@ genau v4; danach folgen Input 10, 11, 12.
 1. Registertabelle prüfen (Formeln, Prüfsumme).
 2. Soundkarte der Verbindung abwarten (alle 100 ms, höchstens 15 s).
 3. Sequencer öffnen, Port „Port 2“ dieser Karte abwarten (gleiche Frist).
-4. Nur manuell: Nachfrage `SEND`.
+4. Nur manuell: Anzeige, was gesendet wird (keine Rückfrage seit 0.3.0;
+   `--apply` ist die Freigabe).
 5. Verbindung erneut prüfen: gleiche Bus- und Gerätenummer, weiterhin
    CC-Modus, gleiche Karte.
 6. Mit dem Port verbinden.
@@ -267,7 +272,8 @@ ff802-cc-auto mixer-init off        # aktiver Benutzer ohne Passwort
 ```sh
 ff802-mixer-init --list                         # die 26 Nachrichten, kein Gerätezugriff
 ff802-mixer-init --dry-run                      # Gerät, Karte, Port; sendet nichts
-ff802-mixer-init --apply                        # nach Eingabe von SEND: 26 Nachrichten
+ff802-mixer-init --apply                        # sendet die Nachrichten (ohne Rückfrage)
+ff802-mixer-init --rollback-v5 --dry-run|--apply   # Rückweg auf v4: Input 10–12 aus
 ff802-mixer-init --apply --connection 3-2.4.1.1.3   # bei mehreren Geräten
 ```
 

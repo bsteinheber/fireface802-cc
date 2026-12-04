@@ -4,8 +4,9 @@
 
 **Das ursprüngliche RME Fireface 802 unter Linux verwenden:**
 Umschaltung in den Class-Compliant-Modus, von Hand oder automatisch beim
-Anschließen, und ein Audioprofil mit sechs Stereo-Ausgängen und (ab
-`ff802-ucm-profile` 0.4.0) vier Mono-Eingängen für PipeWire.
+Anschließen, ein Audioprofil mit sechs Stereo-Ausgängen und vier
+Mono-Eingängen (Front-Eingänge 9–12) für PipeWire und die
+Inst-Umschaltung der Front-Eingänge.
 
 > **Kurz gesagt:** Das Fireface 802 meldet sich ab Werk mit einem
 > RME-eigenen USB-Protokoll, für das Linux keinen Treiber hat. In einer
@@ -15,7 +16,8 @@ Anschließen, und ein Audioprofil mit sechs Stereo-Ausgängen und (ab
 > zurück) und sorgt dafür, dass die Ausgänge in der Desktop-Audioverwaltung
 > sinnvoll benannt und einzeln nutzbar sind. Auf Wunsch setzt es bei
 > jeder Verbindung einen festen Grundzustand des internen Mixers
-> (168 Register); es liest den Mixer nicht aus und ersetzt TotalMix FX nicht.
+> (204 Register, einschließlich Direct Monitoring der vier Front-Eingänge);
+> es liest den Mixer nicht aus und ersetzt TotalMix FX nicht.
 
 Getestet mit **einem** Gerät (ursprüngliches Fireface 802, nicht 802 FS)
 unter Kubuntu 26.04.1 LTS. Kein Projekt von RME, siehe
@@ -80,8 +82,8 @@ können damit wenig anfangen: Sie erwarten einzelne Stereo-Ausgänge wie
 - **Automatisch beim Anschließen** (auf Wunsch): Kommt das Gerät im
   proprietären Modus an, bereitet Linux es für den CC-Modus vor.
 - **Verständliche Ausgänge:** sechs Stereo-Ausgänge (Analog 1/2, 3/4, 5/6,
-  7/8, Kopfhörer 9/10 und 11/12) und, ab `ff802-ucm-profile` 0.4.0, die vier
-  Front-Eingänge 9 bis 12 als Mono-Eingänge (bis 0.3.1: ein Stereo-Eingang,
+  7/8, Kopfhörer 9/10 und 11/12) und die vier Front-Eingänge 9 bis 12 als
+  Mono-Eingänge (bis `ff802-ucm-profile` 0.3.1: ein Stereo-Eingang,
   Analog 1/2), die in KDE Plasma und anderen PipeWire-Oberflächen einzeln
   auswählbar sind.
 
@@ -201,34 +203,40 @@ dokumentiert. Unsere Beobachtungen zeigen, dass das nicht immer der Fall
 ist: Nach zwischenzeitlichem Windows-Betrieb war das Routing im CC-Modus
 ein anderes, als TotalMix FX zuvor angezeigt hatte.
 
-**Optionale Mixer-Initialisierung (ab Version 0.5.0, Paket
-`ff802-cc-auto` 0.2.1, nach der Installation ausgeschaltet):** Bei jeder
-Verbindung im CC-Modus setzt sie genau 168 Register des internen Mixers
-(Konfiguration `ff802-mixer-init-v4`, am Gerät getestet):
+**Optionale Mixer-Initialisierung (Paket `ff802-cc-auto` 0.3.0, nach der
+Installation ausgeschaltet):** Bei jeder Verbindung im CC-Modus setzt sie
+genau 204 Register des internen Mixers (Konfiguration
+`ff802-mixer-init-v5`, am Gerät getestet):
 
 - jede Verbindung Playback p → Hardware Output o mit p ≠ o (p, o = 1…12)
   aus, 132 Verbindungen, darunter Playback 1/2 → Phones 9/10, die der
   CC-Modus setzt, und jede von TotalMix FX übrig gebliebene Querverbindung,
 - Playback 1…12 → Hardware Output 1…12 auf 0 dB,
 - die zwölf Ausgangspegel auf 0 dB,
-- Input 9 (Mic/Inst 9) → alle zwölf Ausgänge mit 30 % (etwa −10,5 dB),
-  auf beiden Kanälen jedes Paars dasselbe Monosignal.
+- Input 9, 10, 11, 12 (Mic/Inst 9–12) → alle zwölf Ausgänge mit je 30 %
+  (etwa −10,5 dB): Direct Monitoring ohne Latenz, auf beiden Kanälen jedes
+  Paars dasselbe Monosignal.
 
 Sonst wird nichts verändert und nichts aus dem Gerät gelesen. Einschalten
 mit `ff802-cc-auto mixer-init on`. Einzelheiten:
 [docs/mixer_init.md](docs/mixer_init.md).
 
-**Im Test (`ff802-cc-auto` 0.3.0~dev1, nicht veröffentlicht):** Die Liste
-wächst auf 204 Register (`ff802-mixer-init-v5`): auch Input 10, 11, 12 →
-alle zwölf Ausgänge mit 30 %, also Direct Monitoring aller vier
-Front-Eingänge. Das neue Programm `ff802-input` schaltet **Inst** eines
-Front-Eingangs 9–12 (TS-Klinke statt XLR). Ohne Inst hört ein Eingang nur
-auf seine XLR-Buchse; ein Instrument in der Klinkenbuchse ist dann nicht
-zu hören, und sein Gain-Regler scheint nichts zu bewirken (RME-Handbuch:
-„Inst. Switches inputs 9 to 12 individually from XLR to the TS jack“; am
-Gerät gibt es dafür keinen Taster). `ff802-input` schaltet nie 48 V und
-kann den Gain nicht einstellen (Regler am Gerät). Einzelheiten:
-[docs/input_stage.md](docs/input_stage.md).
+**Front-Eingänge 9–12: vier getrennte Regelungen.**
+
+| Regelung | Wo | wirkt auf |
+|---|---|---|
+| **Gain** | Regler des Eingangs am Gerät (keine Software-Steuerung) | den analogen Pegel vor dem Wandler: Aufnahme **und** Direct Monitoring |
+| **Inst** (TS-Klinke statt XLR) | `ff802-input --inst <9..12> on\|off --apply` (am Gerät kein Taster) | welche Buchse die Quelle ist; die INST-LED zeigt den echten Zustand |
+| **Aufnahmepegel** | Quelle „Analog Input 9…12“ in Plasma/PipeWire | nur das aufgenommene Signal, in Software |
+| **Direct Monitoring** | Mixer-Initialisierung, fest 30 % je Ausgang; Kopfhörer-/Lautstärkeregler am Gerät | nur das Gehörte, ohne Latenz, nicht die Aufnahme |
+
+Ohne Inst hört ein Eingang nur auf seine XLR-Buchse; ein Instrument in
+der Klinkenbuchse ist dann nicht zu hören, und sein Gain-Regler scheint
+nichts zu bewirken (RME-Handbuch: „Inst. Switches inputs 9 to 12
+individually from XLR to the TS jack“). Das Gerät behält Inst über
+Neuverbindung, Moduswechsel und Stromunterbrechung (getestet).
+`ff802-input` schaltet nie 48 V, kann den Gain nicht einstellen und
+nichts zurücklesen. Einzelheiten: [docs/input_stage.md](docs/input_stage.md).
 
 Beobachtungen, Schlussfolgerungen und offene Fragen im Einzelnen:
 [docs/mixer_routing.md](docs/mixer_routing.md).
@@ -253,9 +261,10 @@ Beobachtungen, Schlussfolgerungen und offene Fragen im Einzelnen:
   USB-Anschluss des Geräts kurz zurück, damit es sich im CC-Modus neu
   meldet (kein Umstecken nötig).
 - `sudo ff802-cc disable` schaltet CC → proprietär.
-- Vor jedem Wechsel: Prüfung, dass genau das richtige Gerät gemeint ist,
-  Anzeige des Ziels und Bestätigung durch Eintippen von `ENABLE` bzw.
-  `DISABLE`. Nichts wird wiederholt. `disable` verweigert, solange die
+- Vor jedem Wechsel: Prüfung, dass genau das richtige Gerät gemeint ist
+  und sich direkt vor der Übertragung nichts geändert hat; Ziel und Befehl
+  werden angezeigt. Der Befehl selbst ist die Freigabe (seit 0.6.0 keine
+  Eingabe zur Bestätigung, kein Terminal nötig). Nichts wird wiederholt. `disable` verweigert, solange die
   Automatik an ist oder auf dem Gerät Audio läuft.
 
 ### `ff802-cc-auto`: automatische Umschaltung
@@ -331,7 +340,7 @@ in `ff802-cc`, das man nur mit `sudo` von Hand aufruft.
 
 ## 5. Funktionsumfang und Teststand
 
-**Automatisierte Tests** laufen im Dev-Container ohne Gerät: 85 Tests mit
+**Automatisierte Tests** laufen im Dev-Container ohne Gerät: 87 Tests mit
 simuliertem USB, nachgebautem sysfs, nachgebildeter Soundkarte, einer
 privaten PipeWire-Sitzung und Paketinstallation in einer isolierten
 Wurzel. Sie greifen nie auf USB-Hardware oder eine echte Soundkarte zu.
@@ -345,15 +354,21 @@ Kubuntu 26.04.1 durchgeführt.
 | Diagnose `ff802-cc check` | ja | ja |
 | `ff802-cc enable` (proprietär → CC) mit Port-Reset | ja | ja, 2026-11-19 ¹ |
 | `ff802-cc disable` (CC → proprietär) | ja | ja, 2026-11-19 ¹ |
-| automatische Umschaltung `ff802-cc-auto` mit Port-Reset | ja | ja, 2026-11-23 (ohne Umstecken) |
+| manuelle Umschaltung in beide Richtungen mit 0.5.0 | ja | ja, 2026-12-04 |
+| `enable`/`disable`, `ff802-input`/`ff802-mixer-init --apply` **ohne** Bestätigungseingabe (0.6.0) | ja (Simulation, ohne Terminal) | ausstehend (abschließender Host-Test) |
+| automatische Umschaltung `ff802-cc-auto` mit Port-Reset | ja | ja, 2026-11-23 und 2026-12-04 (ohne Umstecken) |
 | Mixer-Initialisierung, 38 Register (`ff802-mixer-init-v3`) | ja | ja, 2026-11-23, zweimal aus- und eingeschaltet ⁴ |
 | vollständige 12×12-Playback-Matrix, 168 Register (`ff802-mixer-init-v4`) | ja | ja, 2026-11-25, Prüfskript und Hörprüfung ⁵ |
 | Input 9 mit 30 % auf allen zwölf Ausgängen | ja | ja, Hörtest (E1 für Analog 3, dann alle zwölf) ⁴ |
-| Input 10–12 mit 30 % auf allen zwölf Ausgängen, 204 Register (`ff802-mixer-init-v5`, 0.3.0~dev1) | ja | ausstehend |
-| Inst (TS-Klinke) der Eingänge 9–12 mit `ff802-input` (0.3.0~dev1) | ja | ausstehend |
+| Mixer-Initialisierung v5, 204 Register zweimal (`0xCB67AE61`, Basis v4 `0xC43D2879`) nach Neuverbindung, Software-Moduswechsel und Stromunterbrechung | ja | ja, 2026-12-04 (0.3.0~dev1) ⁶ |
+| Direct Monitoring der Eingänge 9–12 auf den Kopfhörern | ja | ja, 2026-12-04 (Hörprüfung) ⁶ |
+| Inst (TS-Klinke) der Eingänge 9–12 mit `ff802-input`: an für alle vier, aus/an für 9 und 12 | ja | ja, 2026-12-04 (INST-LED, Aufnahme) ⁶ |
+| Inst bleibt bei USB-Neuverbindung, proprietär ↔ CC und Stromunterbrechung | – | ja, 2026-12-04 ⁶ |
+| Gain-Regler der Eingänge 9–12 | – | ja (Input 10 gemessen: −26,9 → −47,0 dBFS RMS, −20,1 dB, nicht kalibriert) ⁶ |
+| `ff802-mixer-init --rollback-v5` (36 Routings aus) | ja | ausstehend |
 | UCM-Profil wird von alsa-lib mit der echten Karte geladen (T1) | ja | ja, 29/29 Prüfungen |
 | sechs Ausgänge und ein Eingang in PipeWire/Plasma (T3) | ja | ja |
-| Eingänge 9–12 auf USB-Aufnahmekanälen 9–12 (Index 8–11, gemessen 2026-12-03); vier Mono-Eingänge in PipeWire (0.4.0) | ja | Kanäle gemessen; Desktop-Test ausstehend |
+| Eingänge 9–12 auf USB-Aufnahmekanälen 9–12 (Index 8–11); vier Mono-Eingänge in PipeWire (0.4.0) | ja | ja, 2026-12-03/04: gemessen, über die Quellen aufgenommen (≥ 62 dB Abstand zu den übrigen Quellen), `verify PASSED` ⁶ |
 | Profilzuordnung an einem anderen USB-Anschluss | ja | ja, 2026-11-18 |
 | Kanalzuordnung gemessen (T2, Kabelschleife auf Line In 1) | ja (Simulation) | nur Analog Out 1 und 2 ² |
 | Wiedergabe gehört (T3, über PipeWire) | – | Analog 3/4, Kopfhörer 9/10 und 11/12 ³ |
@@ -388,6 +403,15 @@ Querverbindung blieb daher wirksam. v4 setzt alle 144 Verbindungen der
 12×12-Matrix unabhängig vom vorherigen Zustand; damit ist Playback 3/4
 nur noch auf Analog 3/4 zu hören. Einzelheiten:
 [docs/mixer_v4.md](docs/mixer_v4.md).
+⁶ Hardwaretest von 0.3.0~dev1 und 0.4.0~dev1 am 2026-12-03/04 durch den
+Anwender, mit einem Bass nacheinander an jedem Eingang (ein Instrument;
+keine gleichzeitig genutzten Eingänge, die Summierung mehrerer Eingänge ist
+also nicht geprüft). Aufnahmepegel: Input 9 −25,9, 10 −26,9, 11 −21,2,
+12 −21,5 dBFS RMS; die übrigen drei Quellen mindestens 62 dB leiser.
+Analog 3/4 und beide Kopfhörerausgänge wurden gehört; Analog 1/2, 5/6 und
+7/8 diesmal nur softwareseitig geprüft. Protokolle:
+[docs/hw_results/](docs/hw_results/README.md), Einzelheiten:
+[docs/input_stage.md](docs/input_stage.md).
 
 ---
 
@@ -396,15 +420,30 @@ nur noch auf Analog 3/4 zu hören. Einzelheiten:
 ### Nachgewiesen
 
 - **Mixer nur als fester Grundzustand:** Der interne Mixer des Fireface
-  wird nie gelesen; die optionale Initialisierung schreibt 168 feste Werte
-  und sonst nichts. Dieses Projekt ist **kein Ersatz für TotalMix FX**.
+  wird nie gelesen; die optionale Initialisierung schreibt 204 feste Werte
+  und sonst nichts. Kein Register ist rücklesbar: Die INST-LED ist die
+  einzige Anzeige des echten Inst-Zustands. Dieses Projekt ist **kein Ersatz für TotalMix FX**.
 - **Ohne Mixer-Initialisierung kein Routing:** Ein Ausgang kann in Plasma
   erscheinen und Ton bekommen, ohne dass an der Buchse etwas zu hören ist
   (siehe
   [Abschnitt 3](#3-vom-programm-zum-lautsprecher-usb-audio-und-der-interne-mixer)).
-- **Kein Rückgängig für die Mixerwerte:** Es gibt kein Programm, das die
-  zwölf Input-9-Verbindungen wieder ausschaltet; Abschalten der
-  Initialisierung oder ein älteres Paket lässt sie unverändert.
+- **Kein allgemeines Rückgängig für die Mixerwerte:** Abschalten der
+  Initialisierung oder ein älteres Paket lässt die Werte im Gerät
+  unverändert. Für den Rückweg von 0.3.0 auf 0.2.1 gibt es ein gezieltes
+  Rollback der 36 Routings von Input 10–12
+  (`ff802-mixer-init --rollback-v5`, [Abschnitt 8](#8-installation)); die
+  zwölf Input-9-Routings und Inst bleiben.
+- **Summierung beim Direct Monitoring (berechnet, nicht gemessen):** Jeder
+  Eingang liegt mit 30 % auf jedem Ausgang; vier voll ausgesteuerte
+  Eingänge gleichzeitig ergeben 120 % (+1,6 dBFS), mit Musik bei 0 dB bis
+  +6,8 dBFS. Die interne Reserve des Geräts ist nicht bekannt; getestet
+  wurde nur ein Eingang zur Zeit. Bei mehreren Eingängen die Gains
+  zurückhaltend einstellen.
+- **Einmalig ausgebliebene Initialisierung** direkt nach der Installation
+  von 0.3.0~dev1 (kein `SYSTEMD_WANTS` am Gerät nach Aus- und Einschalten);
+  nicht reproduziert, Ursache ungeklärt. Abhilfe: USB-Kabel neu stecken
+  oder `ff802-cc-auto mixer-init apply`; Einzelheiten sammelt
+  `tools/hw-test/ff802-inputs-check.sh udev`.
 - **Zweiter Durchgang ohne bekannte Ursache:** Der Dienst sendet die
   Mixerliste zweimal, weil ein einzelner Durchgang direkt nach dem
   Einschalten am Gerät nicht vollständig wirkte (Fußnote ⁴).
@@ -444,9 +483,13 @@ nur noch auf Analog 3/4 zu hören. Einzelheiten:
   Projekt nicht kennt und ohne Mixer-Initialisierung auch nicht einstellt.
   Pegel und Routing können anders sein als erwartet, auch lauter.
 - Mit eingeschalteter Mixer-Initialisierung stehen die Kopfhörerausgänge
-  Phones 9–12 auf 0 dB, und ein Signal an Input 9 ist auf allen zwölf
-  Ausgängen zu hören; ein Mikrofon dort kann über Lautsprecher
+  Phones 9–12 auf 0 dB, und ein Signal an Input 9–12 ist auf allen zwölf
+  Ausgängen zu hören (auch auf Lautsprechern); ein Mikrofon dort kann
   rückkoppeln.
+- Kein Befehl fragt mehr nach einer Bestätigung (0.6.0): `ff802-cc
+  enable`, `ff802-cc disable`, `ff802-mixer-init --apply` und
+  `ff802-input --apply` handeln sofort. Ohne `--apply` machen
+  `ff802-input` und `ff802-mixer-init` nur einen Probelauf.
 - Die Lautstärke in Plasma regelt nur den digitalen Pegel. Der Mixer im
   Gerät kann dahinter zusätzlich verstärken oder abschwächen.
 - Gemerkte Lautstärken (auch 100 %) stellt WirePlumber nach jedem
@@ -505,17 +548,17 @@ Abhängigkeiten der Pakete (installiert `apt` automatisch mit):
 ### Pakete beschaffen
 
 Die drei Pakete und die Datei `SHA256SUMS` sind als Anhänge des
-GitHub-Releases **v0.5.0** veröffentlicht:
-<https://github.com/bsteinheber/fireface802-cc/releases/tag/v0.5.0>
+GitHub-Releases **v0.6.0** veröffentlicht:
+<https://github.com/bsteinheber/fireface802-cc/releases/tag/v0.6.0>
 
 ```
-ff802-cc_0.5.0_amd64.deb
-ff802-cc-auto_0.2.1_amd64.deb
-ff802-ucm-profile_0.3.1_all.deb
+ff802-cc_0.6.0_amd64.deb
+ff802-cc-auto_0.3.0_amd64.deb
+ff802-ucm-profile_0.4.0_all.deb
 SHA256SUMS
 ```
 
-Sie sind reproduzierbar aus dem Tag `v0.5.0` gebaut und lassen sich auch
+Sie sind reproduzierbar aus dem Tag `v0.6.0` gebaut und lassen sich auch
 selbst aus diesem Repository bauen (siehe
 [Entwicklung und Build](#12-entwicklung-und-build)).
 
@@ -532,7 +575,7 @@ Vorher den Abschnitt [Sicherheitshinweise](#7-sicherheitshinweise) lesen.
 **1. Audioprofil** (am besten mit angeschlossenem Gerät im CC-Modus):
 
 ```sh
-sudo apt install ./ff802-ucm-profile_0.3.1_all.deb
+sudo apt install ./ff802-ucm-profile_0.4.0_all.deb
 sudo ff802-ucm-bind status
 ```
 
@@ -543,14 +586,14 @@ nächsten Anschließen.
 **2. Manuelle Umschaltung** (optional):
 
 ```sh
-sudo apt install ./ff802-cc_0.5.0_amd64.deb
+sudo apt install ./ff802-cc_0.6.0_amd64.deb
 ff802-cc --version
 ```
 
 **3. Automatik** (optional):
 
 ```sh
-sudo apt install ./ff802-cc-auto_0.2.1_amd64.deb
+sudo apt install ./ff802-cc-auto_0.3.0_amd64.deb
 ff802-cc-auto status       # nach der Installation: aus
 ff802-cc-auto on           # einschalten (fragt nach dem Administratorpasswort)
 ff802-cc-auto mixer-init status   # optionale Mixer-Initialisierung: nach der Installation aus
@@ -564,7 +607,7 @@ das Gerät nicht um.
 
 ```sh
 dpkg -l 'ff802-*'
-ff802-cc --version         # ff802-cc 0.5.0 (git <Revision>, Release, USB writes enabled)
+ff802-cc --version         # ff802-cc 0.6.0 (git <Revision>, Release, USB writes enabled)
 ff802-cc-auto status
 sudo ff802-ucm-bind status
 ```
@@ -578,7 +621,25 @@ sudo apt purge ff802-cc-auto          # entfernt auch den Zustand der Automatik
 sudo apt remove ff802-ucm-profile     # entfernt Profil, udev-Regel und Zuordnungen
 ```
 
-Das Entfernen ändert den USB-Modus des Geräts nicht. Einzelheiten:
+Das Entfernen ändert den USB-Modus des Geräts nicht.
+
+**Zurück von v0.6.0 auf v0.5.0** (Pakete des Releases v0.5.0). Die
+Mixerwerte bleiben im Gerät; v0.5.0 schreibt die 36 Routings von Input
+10–12 nicht. Deshalb vorher, mit angeschlossenem Gerät im CC-Modus und
+noch installiertem 0.3.0:
+
+```sh
+ff802-mixer-init --rollback-v5 --dry-run   # zeigt die 36 Werte, sendet nichts
+ff802-mixer-init --rollback-v5 --apply     # Input 10–12 → alle Ausgänge aus
+sudo apt install --allow-downgrades ./ff802-cc_0.5.0_amd64.deb \
+    ./ff802-cc-auto_0.2.1_amd64.deb ./ff802-ucm-profile_0.3.1_all.deb
+```
+
+Inst bleibt, wie es gesetzt ist (das Gerät behält es); bei Bedarf vorher
+mit `ff802-input --inst <n> off --apply` ausschalten. Einzelheiten:
+[docs/input_stage.md](docs/input_stage.md).
+
+Einzelheiten:
 [docs/packages.md](docs/packages.md) und die `README.Debian` der Pakete
 (`/usr/share/doc/<paket>/README.Debian`).
 
@@ -606,7 +667,7 @@ Found 1 Fireface 802 device(s).
 
 ```sh
 sudo ff802-cc check        # optional: nur prüfen, sendet nichts
-sudo ff802-cc enable       # zeigt Ziel und Befehl, dann ENABLE eintippen
+sudo ff802-cc enable       # zeigt Ziel und Befehl, sendet ihn einmal (ohne Rückfrage)
 ```
 
 Wirkung: Das Gerät bekommt den Umschaltbefehl, danach wird sein
@@ -623,7 +684,7 @@ sudo ff802-cc --no-port-reset enable   # danach USB-Kabel selbst kurz trennen
 
 ```sh
 ff802-cc-auto off          # nur falls ff802-cc-auto installiert und an ist
-sudo ff802-cc disable      # zeigt Ziel und Befehl, dann DISABLE eintippen
+sudo ff802-cc disable      # zeigt Ziel und Befehl, sendet ihn einmal (ohne Rückfrage)
 ```
 
 Wirkung: Die Soundkarte des Fireface verschwindet sofort aus ALSA und
@@ -644,6 +705,22 @@ ff802-cc-auto off          # ausschalten (angemeldeter Benutzer)
 
 Der Zustand bleibt über Neustarts erhalten. `off` verhindert nur weitere
 automatische Umschaltungen; es ändert den Modus des Geräts nicht.
+
+### Front-Eingänge 9–12
+
+```sh
+ff802-input --list                    # was einstellbar ist; kein Gerätezugriff
+ff802-input --inst 10 on              # Probelauf: Gerät und MIDI-Port, nichts gesendet
+ff802-input --inst 10 on --apply      # Inst an: Input 10 nutzt die TS-Klinke
+ff802-input --inst 10 off --apply     # zurück auf die XLR-Buchse
+ff802-cc-auto input inst 10 on apply  # dasselbe über ff802-cc-auto
+```
+
+Nach jedem Schreiben die INST-LED des Eingangs ansehen (nichts ist
+rücklesbar). Den Gain stellt man an den Reglern am Gerät ein; 48 V
+schaltet dieses Projekt nie. Der Aufnahmepegel der Quellen „Analog Input
+9…12“ in Plasma ist ein Software-Pegel; der Pegel des Direct Monitoring
+ist durch die Mixer-Initialisierung fest (30 %).
 
 ### Audioausgänge prüfen
 
@@ -670,6 +747,8 @@ automatische Umschaltungen; es ändert den Modus des Geräts nicht.
 | Fireface in Plasma als eine Karte ohne die sechs Ausgänge | Profil nicht zugeordnet | `sudo ff802-ucm-bind status`, `journalctl -b -t ff802-ucm-bind`; ggf. `sudo ff802-ucm-bind bind` und Gerät neu anschließen |
 | Ausgang sichtbar, Pegel läuft, aber **nichts zu hören** | Routing/Fader im internen Mixer | Routing und Fader im Gerät prüfen (TotalMix FX bzw. oscmix), siehe [docs/mixer_routing.md](docs/mixer_routing.md) |
 | Ton am falschen Ausgang | Routing im internen Mixer | wie oben |
+| Instrument an Input 9–12 sehr leise oder nicht zu hören, Gain-Regler ohne Wirkung | Inst aus: der Eingang nutzt die XLR-Buchse | `ff802-input --inst <n> on --apply`, INST-LED muss leuchten |
+| nach dem Anschließen keine Mixer-Initialisierung im Journal | selten, nicht reproduziert (kein `SYSTEMD_WANTS` am Gerät) | USB-Kabel neu stecken oder `ff802-cc-auto mixer-init apply`; Einzelheiten mit `tools/hw-test/ff802-inputs-check.sh udev` |
 | `ff802-cc disable` verweigert | Automatik an oder Audio läuft | `ff802-cc-auto off`, Wiedergabe beenden |
 | `ff802-cc`: `access to the USB device denied` | fehlende Rechte | mit `sudo` aufrufen |
 | `ff802-cc`: Exit 6 | gesendet, neuer Modus nicht erkannt | Kabel kurz trennen, dann `ff802-detect` |
@@ -680,10 +759,10 @@ Rückgabewerte von `ff802-cc`:
 |:---:|---|
 | 0 | erfolgreich (bei `enable`/`disable`: neuer Modus erkannt) |
 | 1 | kein passendes Gerät, oder mehrere |
-| 2 | Bedienfehler, kein Terminal |
+| 2 | Bedienfehler |
 | 3 | Vorbedingung nicht erfüllt, nichts gesendet |
 | 4 | Übertragung fehlgeschlagen, Gerätezustand unbekannt |
-| 5 | nicht gesendet (abgebrochen, Schreiben im Build gesperrt) |
+| 5 | nicht gesendet: die letzte Prüfung direkt vor der Übertragung schlug fehl (Gerät verändert), oder Schreiben im Build gesperrt |
 | 6 | gesendet, aber neuer Modus nicht erkannt |
 
 Weitere Diagnose der Automatik: `systemctl list-units --all 'ff802-cc-auto@*' 'ff802-cc-auto-enable@*'`,
@@ -716,7 +795,7 @@ Die Dokumente unter `docs/` sind auf Deutsch.
 | Mixer-Initialisierung (168 Register), Registerliste | [docs/mixer_init.md](docs/mixer_init.md) |
 | Front-Eingänge 9–12: Inst, Gain, Direct Monitoring, Hardwaretest | [docs/input_stage.md](docs/input_stage.md) |
 | Hardwaretests B.4, D1, D3, E1; Integrationstest v3 | [docs/mixer_b4.md](docs/mixer_b4.md), [docs/mixer_d1.md](docs/mixer_d1.md), [docs/mixer_d3.md](docs/mixer_d3.md), [docs/mixer_e1.md](docs/mixer_e1.md), [docs/mixer_v3_integration.md](docs/mixer_v3_integration.md), [docs/mixer_v4.md](docs/mixer_v4.md) |
-| Release-Notizen v0.5.0 | [docs/release-notes-v0.5.0.md](docs/release-notes-v0.5.0.md) |
+| Release-Notizen v0.6.0 / v0.5.0 | [docs/release-notes-v0.6.0.md](docs/release-notes-v0.6.0.md), [docs/release-notes-v0.5.0.md](docs/release-notes-v0.5.0.md) |
 | Aufbau des Quellcodes, Build-Optionen, Tests, Entwicklungsphasen | [docs/development.md](docs/development.md) |
 
 Die Namen T1–T4 bezeichnen die Testphasen der Entwicklung: T1 Laden des
@@ -734,7 +813,7 @@ Entwicklungswerkzeuge gebraucht.
 ```sh
 cmake -S . -B build
 cmake --build build
-ctest --test-dir build --output-on-failure     # 85 Tests, ohne Hardware
+ctest --test-dir build --output-on-failure     # 87 Tests, ohne Hardware
 ```
 
 Im Standard-Build kann **kein Programm Daten an das Gerät senden**. Die

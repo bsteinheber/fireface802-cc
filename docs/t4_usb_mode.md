@@ -275,7 +275,7 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 | 13 | manuelles Disable bei aktiver Automatik | `test_disable_check`: verweigert, verweist auf `ff802-cc-auto off` |
 | 14 | kein Re-Enable nach bewusster Rückkehr | `auto_control` (off, Umstecken, Neustart) |
 | 15 | manuelles Enable weiterhin funktionsfähig | `test_cc_switch`, `cc_cli_*` (unverändert) |
-| 16 | Abbruch der interaktiven Bestätigung | `test_cc_switch` (`test_enable_not_confirmed`), `test_usb_backend` |
+| 16 | letzte Prüfung vor dem Senden schlägt fehl (bis 0.5.0: Abbruch der interaktiven Bestätigung; seit 0.6.0 gibt es keine) | `test_cc_switch` (`test_enable_not_confirmed`), `cc_tool` |
 | 17 | fehlgeschlagener Disable-Transfer | `test_cc_disable` (Timeout, Stall, I/O, unvollständig, Gerät weg) |
 | 18 | gleichzeitige Ereignisse | `test_auto_sysfs` (8 Prozesse), `auto_flow` (10 Ereignisse, veraltetes und aktuelles) |
 | 19 | keine Schreibzugriffe beim Paketbau | `deb_auto_package` (Stolperdrähte, statische Prüfung) |

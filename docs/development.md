@@ -21,15 +21,15 @@ T3 Integration in PipeWire/WirePlumber/Plasma, T4 USB-Modusverwaltung.
 |-------|--------|-------|
 | 1  | Kodierung der Registerbefehle und Tests | abgeschlossen |
 | 2a | Diagnoseprogramm `ff802-detect`: lesende Geräteerkennung | abgeschlossen, auf dem Host getestet |
-| 2b | Umschaltprogramm `ff802-cc` mit Diagnosemodus | abgeschlossen; `enable` mit Port-Reset und `disable` am 2026-11-19 am Gerät erfolgreich getestet; Paket `ff802-cc` **0.4.0 auf dem Host installiert** (gebaut aus Commit `e12a1d0`, siehe [packages.md](packages.md#v040)) |
+| 2b | Umschaltprogramm `ff802-cc` mit Diagnosemodus | abgeschlossen; `enable` mit Port-Reset und `disable` am 2026-11-19 und 2026-12-04 am Gerät erfolgreich getestet; seit 0.6.0 ohne Bestätigungsabfrage (Simulationstest `cc_tool`, am Gerät noch zu prüfen); Paket `ff802-cc` **0.4.0 auf dem Host installiert** (gebaut aus Commit `e12a1d0`, siehe [packages.md](packages.md#v040)) |
 | 3 | ALSA-UCM-Profil mit sechs Stereo-Ausgängen für den CC-Modus, Debian-Paket `ff802-ucm-profile` (T1, T3) | T1 bestanden, T3 funktional erfolgreich getestet (sechs Stereo-Ausgänge, ein Stereo-Eingang; Analog 3/4, Kopfhörer 9/10 und 11/12 mit realer Wiedergabe); Version **0.3.1 auf dem Host installiert** (Release v0.5.0), automatischer USB-Portwechsel erfolgreich getestet (2026-11-18, [audio_t3_usb_port.md](audio_t3_usb_port.md)); 0.4.0~dev1: statt „Analog Input 1/2“ die Front-Eingänge 9–12 als vier Mono-Quellen, Kanalzuordnung am Gerät gemessen (2026-12-03), am Gerät getestet 2026-12-03 ([audio_inputs.md](audio_inputs.md)) |
 | 4 | Messwerkzeug `ff802-chanmap` für die Kanalzuordnung (Hardwaretest T2) | Werkzeug fertig; T2 am 2026-11-17 ausgeführt, **nur Analog Out 1 und 2 nachgewiesen** (Out 3, 5, 7 ohne erkanntes Signal, Out 4 abgebrochen, Rest nicht gemessen; kein Nachweis eines Fehlers). Protokolle und Auswertung: [audio_t2_results/](audio_t2_results/README.md). Die Markierung `FF802-CHANNEL-MAP: UNVERIFIED` im Profil bleibt |
 | T4 | Automatischer Wechsel in den CC-Modus beim Anschließen/Systemstart, Debian-Paket `ff802-cc-auto`; Untersuchung `ff802-cc disable` | 0.1.x: Umschaltung mit Umstecken, am Gerät getestet; 0.2.0: automatischer Port-Reset (wie `ff802-cc enable`), am Gerät getestet 2026-11-23 ([t4_port_reset.md](t4_port_reset.md)); `disable` ist Teil von `ff802-cc` |
-| M | Mixer-Initialisierung im CC-Modus über den ALSA-Sequencer (Paket `ff802-cc-auto` 0.2.1, `ff802-mixer-init`) | Hardwaretests B.2–B.4, D1–D3, E1; Konfiguration `ff802-mixer-init-v3` mit 38 Registern, Integrationstest mit dev6 bestanden (2026-11-23, [mixer_v3_integration.md](mixer_v3_integration.md)); v4 mit vollständiger 12×12-Playback-Matrix (168 Register), Hardwaretest mit `0.2.1~dev1` bestanden (2026-11-25, [mixer_v4.md](mixer_v4.md)); v5 mit Input 10–12 auf allen Ausgängen (204 Register) und `ff802-input` (Inst der Eingänge 9–12) in `0.3.0~dev1`, Hardwaretest ausstehend ([input_stage.md](input_stage.md)) |
+| M | Mixer-Initialisierung im CC-Modus über den ALSA-Sequencer (Paket `ff802-cc-auto` 0.2.1, `ff802-mixer-init`) | Hardwaretests B.2–B.4, D1–D3, E1; Konfiguration `ff802-mixer-init-v3` mit 38 Registern, Integrationstest mit dev6 bestanden (2026-11-23, [mixer_v3_integration.md](mixer_v3_integration.md)); v4 mit vollständiger 12×12-Playback-Matrix (168 Register), Hardwaretest mit `0.2.1~dev1` bestanden (2026-11-25, [mixer_v4.md](mixer_v4.md)); v5 mit Input 10–12 auf allen Ausgängen (204 Register) und `ff802-input` (Inst der Eingänge 9–12) in `0.3.0~dev1`, am Gerät getestet 2026-12-04 ([input_stage.md](input_stage.md)); Release v0.6.0: `ff802-cc-auto` 0.3.0 ohne Bestätigungsabfrage, mit `--rollback-v5` |
 
-Release v0.5.0 (in Vorbereitung): Pakete `ff802-cc` 0.5.0,
-`ff802-cc-auto` 0.2.1 und `ff802-ucm-profile` 0.3.1 (unverändert seit
-v0.4.1); Einzelheiten und frühere Releases in [packages.md](packages.md),
+Release v0.6.0 (in Vorbereitung): Pakete `ff802-cc` 0.6.0,
+`ff802-cc-auto` 0.3.0 und `ff802-ucm-profile` 0.4.0; veröffentlicht ist
+v0.5.0; Einzelheiten und frühere Releases in [packages.md](packages.md),
 Änderungen in [release-notes-v0.5.0.md](release-notes-v0.5.0.md).
 
 ## Aufbau
@@ -185,7 +185,8 @@ ab. Ablauf, Registerliste, Bedienung und Installation:
 |------|--------|
 | `test_reg_codec`, `test_cc_mode` | Registerkodierung, Windows-Aufzeichnungen |
 | `test_device_id`, `test_detect` | Geräteerkennung mit simulierten Gerätelisten |
-| `test_usb_backend` | Layout-Prüfung, Bestätigungswort, `--device`-Syntax, Exit-Codes |
+| `test_usb_backend` | Layout-Prüfung, `--device`-Syntax, Exit-Codes |
+| `cc_tool` | `ff802-cc enable`/`disable` mit simuliertem USB-Backend, gefälschtem sysfs/procfs und Port-Reset, ohne Terminal: je genau eine Übertragung ohne Rückfrage; alle Vorbedingungen und die letzte Prüfung verhindern das Senden; keine Wiederholung |
 | `test_cc_switch` | Kompletter Ablauf gegen ein simuliertes USB-Backend: Reihenfolge, genau ein Schreibversuch, Freigabe aller Ressourcen, alle Fehlerfälle |
 | `test_cc_disable`, `test_disable_check`, `test_usb_port` | `ff802-cc disable` (Ablauf, Vorprüfung) und USB-Hub-Port-Reset nach `enable`, gegen simuliertes Backend und nachgebautes sysfs |
 | `test_write_gate` | Backend meldet die konfigurierte Schreibfähigkeit |
@@ -198,7 +199,7 @@ ab. Ablauf, Registerliste, Bedienung und Installation:
 | `ucm_t1_script` | Host-Test-Skript T1 und Host-Wrapper gegen nachgebautes UCM-Verzeichnis, procfs und `alsaucm` |
 | `deb_package` | Paket: reproduzierbarer Bau, Inhalt, Installation, Gerätezuordnung, Upgrade, Entfernung und Purge in isolierter Wurzel; installierter Baum mit der echten alsa-lib ausgewertet |
 | `test_input_ctl` | Eingangsstufe 9–12: Inst-Adressen, über alle Adressen nur die vier Inst-Register mit 0/1 erlaubt, 48 V nie |
-| `input_tool` | `ff802-input` (Simulation und echtes Programm): Liste, Probelauf, alle Inst-Werte byte-genau, abgelehnte Optionen (48 V, Gain), Geräteauswahl, Fehler |
+| `input_tool` | `ff802-input` (Simulation und echtes Programm): Liste, Probelauf, alle Inst-Werte byte-genau, `--apply` ohne Terminal, abgelehnte Optionen (48 V, Gain), Geräteauswahl, Fehler |
 | `inputs_hwtest_script` | Host-Aufnahmeskript `ff802-inputs-hwtest.sh` mit nachgebildetem `pactl`/`pw-record`: gleichzeitige Aufnahme der vier Quellen, Übersprech-Urteil |
 | `capture_levels_script` | Auswerteskript `ff802-capture-levels.sh` (Pegel je Kanal aus Rohaufnahmen) mit erzeugten Daten |
 | `ucm_bind_udev` | T3 0.3.0: udev-Hook `ff802-ucm-bind udev <N>` an neuen Ports, Idempotenz, fremde Dateien, nur das originale 802, alsa-lib ≥ 1.2.16, udev-Regel statisch |
@@ -211,7 +212,7 @@ ab. Ablauf, Registerliste, Bedienung und Installation:
 | `mixer_b4` | Hardwaretest B.4, gleiches Schema wie `mixer_b3`: Dry-Run als Standard, genau eine Nachricht `0x4261 = 0x0000`, Kodierung unabhängig nachgerechnet, falsches Gerät/Modus, fehlende Bestätigung |
 | `mixer_d1` | Diagnose D1: beide Nachrichten unabhängig nachgerechnet (Parität), Dry-Run ohne Zugriff, je genau eine Nachricht, keine automatische Wiederherstellung, Bestätigung, MIDI-Fehler, falsches Gerät/Modus |
 | `mixer_d3` | Diagnose D3, gleiches Schema wie `mixer_b4` mit `0x4220 = 0x0000` und `--apply` |
-| `mixer_init_tool` | `ff802-mixer-init`: die 24 Nachrichten bytegenau und in Reihenfolge, Dry-Run, Bestätigung, Geräteauswahl, Sperre mit dem Dienst, alle Fehlerfälle; das echte Programm nur `--help`/`--version`/`--list` und `nm` |
+| `mixer_init_tool` | `ff802-mixer-init`: die 204 Nachrichten bytegenau und in Reihenfolge, Dry-Run, `--apply` ohne Terminal, `--rollback-v5`, Geräteauswahl, Sperre mit dem Dienst, alle Fehlerfälle; das echte Programm nur `--help`/`--version`/`--list` und `nm` |
 | `check_mixer_sources`, `autoswitch_mixer_symbols` | Quelltextprüfung (ALSA-Aufrufe, SysEx, Registerliterale nur in den vorgesehenen Dateien) und Symbole des Dienstprogramms (nur Sequencer, ohne Freigabe keine Ausgabefunktionen) |
 | `auto_flow`, `auto_notify`, `auto_control`, `auto_units` | T4: Dienstaufruf wie systemd (auch gleichzeitig), Benachrichtigung mit Test-Doubles, `ff802-cc-auto on/off/status` und `mixer-init on/off/status`, udev-Regel und Units (`systemd-analyze`) |
 | `autoswitch_binary_symbols`, `autoswitch_sim_no_libusb` | T4: Symbole des Dienstprogramms; Simulationsbuild ohne libusb und ohne libasound |

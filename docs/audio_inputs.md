@@ -1,7 +1,7 @@
 # Eingänge im HiFi-Profil: Analog Input 9–12 (mono)
 
-> **Stand 2026-12-03: am Gerät getestet** mit `ff802-ucm-profile`
-> 0.4.0~dev1 (nicht veröffentlicht): `verify PASSED`, vier Mono-Quellen,
+> **Stand 2026-12-04: am Gerät getestet** mit `ff802-ucm-profile`
+> 0.4.0~dev1; unverändert im Release-Paket 0.4.0 (v0.6.0): `verify PASSED`, vier Mono-Quellen,
 > Zuordnung durch Aufnahmen bestätigt (Anwender). Betrifft nur das
 > UCM-Profil. Die unterschiedlichen Pegel der Eingänge 10–12 und Inst/Gain
 > behandelt [input_stage.md](input_stage.md).

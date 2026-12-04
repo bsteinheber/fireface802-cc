@@ -1,9 +1,10 @@
 # Front-Eingänge 9–12: Eingangsstufe, Direct Monitoring, Hardwaretest
 
-> **Stand 2026-12-03:** umgesetzt und automatisch getestet, am Gerät noch
-> nicht geprüft. Entwicklungspakete `ff802-cc-auto` 0.3.0~dev1 (Mixer v5,
-> `ff802-input`) und `ff802-ucm-profile` 0.4.0~dev1 (vier Mono-Quellen,
-> [audio_inputs.md](audio_inputs.md)). Betrifft nur das **ursprüngliche**
+> **Stand 2026-12-04: am Gerät getestet** mit den Entwicklungspaketen
+> `ff802-cc-auto` 0.3.0~dev1 und `ff802-ucm-profile` 0.4.0~dev1 (Abschnitt 4);
+> Release v0.6.0 mit `ff802-cc-auto` 0.3.0 (zusätzlich: keine
+> Bestätigungsabfrage, Rollback `--rollback-v5`) und `ff802-ucm-profile`
+> 0.4.0 ([audio_inputs.md](audio_inputs.md)). Betrifft nur das **ursprüngliche**
 > RME Fireface 802 (nicht das 802 FS) im CC-Modus.
 
 ## 1. Ausgangslage (Hardwaretest 0.4.0~dev1, Anwender, 2026-12-03)
@@ -53,15 +54,17 @@ FireWire-Projekt (`latter.rs`): Inst wird als `mic_insts[i] as i16`
 for phantom powering is disabled automatically“ – solange Inst an ist,
 sendet es 48 V = 0. OSCMix sendet boolesche Werte als 0/1 (`setbool`).
 
-**Nicht im Gerät steuerbar:** Ob das Gerät Inst über das Aus- und
-Einschalten behält, steht in keiner Quelle [O]. Der Mixerzustand bleibt
-nachweislich erhalten (die alte Querverbindung Playback 3/4 → Phones 11/12
-überdauerte Aus/Ein, [mixer_v4.md](mixer_v4.md)) [N]; für Inst wird es im
-Hardwaretest geprüft.
+**Persistenz [N]:** Das Gerät behält Inst bei USB-Neuverbindung, beim
+Wechsel proprietär ↔ CC und nach vollständiger Stromunterbrechung
+(Hardwaretest 2026-12-04, alle vier Eingänge). Auch der Mixerzustand
+bleibt erhalten (die alte Querverbindung Playback 3/4 → Phones 11/12
+überdauerte Aus/Ein, [mixer_v4.md](mixer_v4.md)). Die
+Mixer-Initialisierung setzt Inst deshalb nicht; es genügt, Inst einmal zu
+setzen.
 
 ### 2.2 Ursache der Pegelunterschiede
 
-**[P], stark gestützt:** Ohne Inst ist ein Front-Eingang auf die
+**[N], im Hardwaretest bestätigt (2026-12-04):** Ohne Inst ist ein Front-Eingang auf die
 XLR-Buchse geschaltet; ein Klinkenstecker in der TS-Buchse ist dann nicht
 die Quelle des Eingangs. Das passt zu allen Beobachtungen:
 
@@ -74,8 +77,9 @@ die Quelle des Eingangs. Das passt zu allen Beobachtungen:
   fehlte das Routing im Mixer (v4 leitet nur Input 9 auf die Ausgänge).
 
 Mit dem CC-Modus hat das nichts zu tun: Inst ist auch im
-proprietären Modus nur per TotalMix schaltbar. Nachweis im Hardwaretest:
-Inst an → INST-LED an, Pegel steigt deutlich, Gain wirkt.
+proprietären Modus nur per TotalMix schaltbar. Nachweis: Mit Inst an
+leuchtet die INST-LED, Input 10–12 liefern −26,9 / −21,2 / −21,5 dBFS RMS
+statt −75 … −91 dBFS, und der Gain-Regler wirkt (Abschnitt 4).
 
 ### 2.3 Rücklesen
 
@@ -99,8 +103,8 @@ die INST-LED. Es wird nichts gespeichert.
 
 - Adresse: `0x4000 | (o−1)<<6 | (i−1)`, Quellindex 9–11 für Input 10–12.
   Die Formel ist für Input 9 (Index 8) auf allen zwölf Ausgängen am Gerät
-  bestätigt [N]; die Reihenfolge der Quellen (8 Line, dann 4 Mic) nennen
-  beide Quellen [P]. Für 10–12 steht der Hardwaretest aus.
+  bestätigt; für Input 10–12 (Index 9–11) im Hardwaretest vom 2026-12-04
+  ebenfalls [N] (Direct Monitoring aller vier Eingänge gehört).
 - Prüfsummen: v5 `0xCB67AE61`, v4 `0xC43D2879`, v3 `0xEC858A44`,
   v2 `0xC97A359C`; alle vier werden vor jedem Lauf geprüft. Ein Abbruch
   nach Nachricht 168 hinterlässt genau v4.
@@ -109,8 +113,11 @@ die INST-LED. Es wird nichts gespeichert.
   ≤ 15 s) ≈ 45 s, unter `TimeoutStartSec=60`.
 - Nicht geändert: Line 1–8, Inst, 48 V, Gain, Playback/Ausgänge 13–30.
 
-**Summierung und Übersteuerung [P], nicht gemessen:** Auf jedem Ausgang
-addieren sich Playback (0 dB) und die vier Eingänge mit je 0,3:
+**Summierung und Übersteuerung (berechnet, nicht gemessen):** Auf jedem
+Ausgang addieren sich Playback (0 dB) und die vier Eingänge mit je 0,3.
+Nachgewiesen ist nur der Betrieb mit **einem** Eingang zur Zeit (ein
+Instrument); gleichzeitig genutzte Eingänge und Musik dazu wurden nicht
+getestet. Rechnerische Summen:
 
 | Situation | Summe (linear) | Pegel |
 |---|---|---|
@@ -120,7 +127,8 @@ addieren sich Playback (0 dB) und die vier Eingänge mit je 0,3:
 | dazu Playback bei 0 dBFS | +1,0 | bis +6,8 dBFS |
 
 Ob der DSP-Mixer intern Reserve hat oder bei 0 dBFS begrenzt, ist nicht
-bekannt [O]. Praktisch: Bei mehreren gleichzeitig benutzten Eingängen die
+bekannt [O]; die interne Reserve (Headroom) ist nicht untersucht.
+Die getesteten Pegel (30 %) bleiben unverändert. Praktisch: Bei mehreren gleichzeitig benutzten Eingängen die
 Gains so einstellen, dass die Spitzen unter etwa −6 dBFS bleiben
 (SIG-LED grün, CLIP-LED aus), und die Wiedergabe leiser. In der Messung
 vom 2026-12-03 erreichte Input 9 0,0 dBFS (übersteuert). Rückkopplung:
@@ -131,7 +139,7 @@ Die Eingänge liegen auch auf Analog 1–8 (Lautsprecher).
 ```
 ff802-input --list                          was einstellbar ist; kein Gerätezugriff
 ff802-input --inst <9..12> on|off           Probelauf: Gerät, Karte, MIDI-Port; sendet nichts
-ff802-input --inst <9..12> on|off --apply   fragt nach SEND, sendet genau diesen einen Wert
+ff802-input --inst <9..12> on|off --apply   sendet genau diesen einen Wert (ohne Rückfrage)
 ff802-input --inst 10 on --apply --connection <kernel name>   bei mehreren Geräten
 ff802-input --help | --version
 
@@ -143,76 +151,178 @@ ff802-cc-auto input inst <9..12> on|off [apply]   dasselbe über ff802-cc-auto
   Wert 0/1). Gleiche Geräteauswahl, Sperre, Port- und Verbindungsprüfung
   wie `ff802-mixer-init`; Schreiben nur im Paketbau
   (`FF802_ENABLE_MIXER_WRITE`).
+- **Keine Bestätigungsabfrage (seit 0.3.0):** `--apply` ist die Freigabe;
+  es braucht kein Terminal und liest keine Eingabe. Ohne `--apply` nur
+  Probelauf.
 - `--48v`/`--phantom` und `--gain` werden mit Erklärung abgelehnt
   (Exit 2). Der Sendeweg (`ff802_mixer_run`) nimmt eine fremde Liste nur
-  an, wenn **jeder** Eintrag ein erlaubter Inst-Wert ist; 48 V
-  (`..08`), Gain und Mixerregister werden dort ebenfalls abgelehnt.
-- Exit: 0 gesendet bzw. Probelauf, 2 Aufruf, 3 nichts gesendet,
-  4 Senden fehlgeschlagen.
-- Was das Gerät daraus macht, zeigt nur die INST-LED. Die
-  Mixer-Initialisierung setzt Inst nicht; bleibt Inst nach dem Aus- und
-  Einschalten nicht erhalten, muss es nach jedem Einschalten neu gesetzt
-  werden (dann wäre eine Option „bei jeder Verbindung setzen“ der nächste
-  Schritt; sie ist bewusst noch nicht eingebaut, weil sie eine
-  TotalMix-Einstellung überschreiben würde).
+  an, wenn **jeder** Eintrag ein erlaubter Inst-Wert oder ein Eintrag der
+  geprüften Rollback-Liste ist; 48 V (`..08`), Gain und andere
+  Mixerregister werden dort abgelehnt.
+- Exit: 0 gesendet bzw. Probelauf, 2 Aufruf, 3 nichts gesendet (kein Gerät,
+  kein Port, Prüfung, Schreiben nicht einkompiliert), 4 Senden
+  fehlgeschlagen. Exit 3 für „Bestätigung abgelehnt“ gibt es nicht mehr.
+- Was das Gerät daraus macht, zeigt nur die INST-LED.
 
-### 3.3 Automatische Tests
+### 3.3 Vier Regelungen eines Front-Eingangs
+
+| Regelung | Wo | wirkt auf | Software |
+|---|---|---|---|
+| **Gain** | Regler am Gerät (+6 … +60 dB) | analoger Pegel vor dem Wandler: Aufnahme **und** Direct Monitoring | keine (kein Register bekannt) |
+| **Inst** | `ff802-input` | welche Buchse die Quelle ist (TS-Klinke oder XLR); INST-LED | `ff802-input --apply` |
+| **Aufnahmepegel** | Quelle „Analog Input 9…12“ in Plasma/PipeWire | nur das aufgenommene Signal (Software-Lautstärke) | PipeWire |
+| **Direct Monitoring** | interner Mixer: Input → Ausgänge mit 30 %, danach Ausgangspegel und Kopfhörerregler am Gerät | nur das Gehörte, latenzfrei; nicht die Aufnahme | Mixer-Initialisierung (fest) |
+
+### 3.4 Automatische Tests
 
 | Test | Inhalt |
 |---|---|
-| `test_mixer_init` | 204 Einträge gegen Literale (die 36 neuen in der Shell berechnet), v5/v4/v3/v2-Prüfsummen, Input 9–12 je genau einmal auf jedem Ausgang mit `0x2666`, mono, keine anderen Eingänge, keine Inst/48-V-Register, SysEx-Bytes aus Shell-Rechnung |
-| `test_input_ctl` | Adressen; über alle 65 536 Adressen genau 4 erlaubte Register (je Wert 0/1), 48 V nie, Werte ≥ 2 nie; Einträge, Bezeichnungen, SysEx |
-| `test_mixer_run` | 204 Nachrichten, Abbrüche bei 168/169/204, zwei Durchgänge (408), Fehler im 2. Durchgang bei 211/408; fremde Liste: Inst gesendet, 48 V/Wert 2/Mixerregister/gemischte Liste/leere Liste abgelehnt, ohne das Sequencer-Gerät zu öffnen |
-| `input_tool` | `ff802-input` (Simulation): Liste, alle 8 Inst-Werte byte-genau (unabhängiger Encoder), Probelauf, Bestätigung, abgelehnte Optionen (48 V, Gain, falsche Eingänge), Geräteauswahl, Fehler; echtes Programm: nur Sequencer-Funktionen |
-| `mixer_init_tool`, `auto_flow`, `auto_switch`, `auto_control`, `auto_notify` | Dienst und Handlauf mit 204 Werten byte-genau, Journal, `mixer-result` (Basis v4), Wrapper `ff802-cc-auto input`; Prüfskript `ff802-inputs-check.sh post` gegen einen simulierten Dienstlauf (und zwei Gegenproben) |
-| `deb_auto_package` | `ff802-input` im Paket, gleiche Schreibfunktionen, nie ausgeführt; Tabelle aus den Formeln als Bytes in Dienst und `ff802-mixer-init` |
-| `inputs_hwtest_script` | Host-Aufnahmeskript mit nachgebildetem `pactl`/`pw-record`: Quellen, gleichzeitige Aufnahme, Übersprech-Urteil |
-| `check_mixer_sources` | 48-V-Kennung und Adressberechnung der Eingangsstufe nur im Eingangsmodul |
+| `test_mixer_init` | 204 Einträge gegen Literale (die 36 neuen in der Shell berechnet), v5/v4/v3/v2-Prüfsummen, Input 9–12 je genau einmal auf jedem Ausgang mit `0x2666`, mono, keine Inst/48-V-Register; Rollback-Liste: genau die 36 v5-Adressen mit `0x0000`, Prüfsumme `0xCDDC2EE5` aus Literalen |
+| `test_input_ctl` | Adressen; über alle 65 536 Adressen genau 4 erlaubte Register (je Wert 0/1), 48 V nie, Werte ≥ 2 nie |
+| `test_mixer_run` | 204 Nachrichten, Abbrüche bei 168/169/204, zwei Durchgänge (408), Fehler im 2. Durchgang; fremde Liste: Inst und die Rollback-Liste gesendet, 48 V/Wert 2/Mixerregister/Input 9 aus/gemischte/leere Liste abgelehnt, ohne das Sequencer-Gerät zu öffnen |
+| `input_tool` | `ff802-input` (Simulation): alle 8 Inst-Werte byte-genau (unabhängiger Encoder), Probelauf, `--apply` **ohne Terminal** und mit beliebiger Eingabe: genau ein Wert, abgelehnte Optionen, Geräteauswahl, Fehler |
+| `mixer_init_tool` | `ff802-mixer-init`: 204 Nachrichten byte-genau, `--apply` ohne Terminal, `--rollback-v5` (Liste, Probelauf, 36 Nachrichten genau einmal, keine zweite Runde) |
+| `cc_tool` | `ff802-cc` (Simulation, ohne Terminal): `enable` und `disable` je genau eine Übertragung ohne Rückfrage, Port-Reset; alle Vorbedingungen (Port nicht schreibbar, kein/zwei Geräte, Automatik an, Audio läuft, falscher Treiber, Kerneltreiber) und die letzte Prüfung verhindern das Senden; keine Wiederholung bei Fehlern |
+| `auto_flow`, `auto_switch`, `auto_control`, `auto_notify` | Dienst und Wrapper; Prüfskript `ff802-inputs-check.sh post` und `udev` gegen einen simulierten Dienstlauf |
+| `deb_*_package` | Pakete 0.6.0 / 0.3.0 / 0.4.0, Inhalt, Installation, Upgrade, Reproduzierbarkeit |
+| `inputs_hwtest_script`, `check_mixer_sources` | Host-Aufnahmeskript; Quellregeln für Register und 48 V |
 
-## 4. Hardwaretest (Kubuntu-Office)
+## 4. Hardwaretest der Entwicklungsstände (2026-12-03/04, Anwender)
 
-**Vorbereitung:** Lautsprecher aus oder leise, Kopfhörer leise. Ein
-Instrument (Bass) mit Klinkenkabel. An den XLR-Buchsen 9–12 nichts
-anschließen. Befehle mit `sudo` als `admin`, alle anderen als `bernhard`
-in der Plasma-Sitzung, im Projektordner
-`/home/bernhard/Develop/fireface802-cc`.
+Pakete `ff802-cc` 0.5.0, `ff802-cc-auto` 0.3.0~dev1, `ff802-ucm-profile`
+0.4.0~dev1. Messprotokolle: [hw_results/ff802-inputs-hwtest-20261204.txt](hw_results/ff802-inputs-hwtest-20261204.txt),
+[hw_results/ff802-t3-verify-20261204.txt](hw_results/ff802-t3-verify-20261204.txt);
+Rohdaten mit Manifest im lokalen Archiv `build-archive-inputs-20261204/`
+(nicht im Repository).
 
-Pakete: `build-deb-inputs-dev1/` (neu), `build-release-v0.5.0-rc2/`
-(Rückweg). `ff802-ucm-profile` 0.4.0~dev1 ist bereits installiert.
+**Bestanden:**
+
+- Vier Mono-Eingänge „Analog Input 9…12“ im HiFi-Profil, Zuordnung
+  AUX8…AUX11; `ff802-t3-host.sh verify` bestanden; sechs Stereoausgänge,
+  Lautstärken und Standardausgang unverändert.
+- Direct Monitoring aller vier Eingänge (Kopfhörer).
+- Inst per Software für alle vier Eingänge an; für Input 9 und 12 aus und
+  wieder an (INST-LED).
+- Inst bleibt bei USB-Neuverbindung, beim Wechsel proprietär ↔ CC und nach
+  vollständiger Stromunterbrechung (alle vier).
+- Gain-Regler aller vier Eingänge wirken.
+- Manuelle Umschaltung in beide Richtungen (`ff802-cc` 0.5.0, mit
+  Bestätigung) und automatische CC-Umschaltung mit Port-Reset.
+- Mixer-Initialisierung v5 nach USB-Neuverbindung, Software-Moduswechsel
+  und Stromunterbrechung: zweimal 204 Register, `0xCB67AE61`, Basis v4
+  `0xC43D2879`, Playback-Matrix 12/132 unverändert, kein Inst- oder
+  48-V-Register geschrieben (`ff802-inputs-check.sh post`).
+- PipeWire/UCM-Regression: sechs Ausgänge, vier Eingänge; Musik gehört über
+  Analog 3/4, Kopfhörer 9/10 und 11/12.
+
+**Aufnahme** (Bass, alle vier Quellen gleichzeitig aufgenommen, RMS):
+
+| Eingang | Pegel der Quelle | Abstand zu den übrigen Quellen |
+|---|---:|---:|
+| Input 9 | −25,9 dBFS (2026-12-03) | – |
+| Input 10 | −26,9 dBFS | ≥ 62,4 dB |
+| Input 11 | −21,2 dBFS | ≥ 65,1 dB |
+| Input 12 | −21,5 dBFS | ≥ 64,8 dB |
+
+Gain Input 10: Mitte −26,9, Minimum −47,0 dBFS RMS (−20,1 dB). Von Hand
+gespielt, keine kalibrierte Messung; weitere Messungen bei minimalem Gain
+auf Wunsch des Anwenders nicht durchgeführt.
+
+**Grenzen:** ein Gerät, ein Instrument, ein Eingang zur Zeit (Summierung
+nicht geprüft); Analog 1/2, 5/6, 7/8 diesmal nur softwareseitig geprüft;
+Pegel gehört bzw. digital gemessen, nicht analog. Die Abfragen-freien
+Befehle und `--rollback-v5` von 0.6.0 sind noch nicht am Gerät geprüft
+(Abschnitt 5).
+
+## 5. Abschließende Host-Prüfung der Release-Kandidaten (v0.6.0)
+
+Pakete in `build-release-v0.6.0-rc1/`, Rückweg `build-release-v0.5.0-rc2/`.
+Lautsprecher leise, Kopfhörer leise, an den XLR-Buchsen 9–12 nichts.
+`sudo`-Befehle als `admin`, alle anderen als `bernhard` in der
+Plasma-Sitzung, im Projektordner. Zu prüfen ist vor allem, was die
+Entwicklungsstände noch nicht hatten.
 
 | # | Prüfung | Befehl / Handlung | erwartet |
 |---|---|---|---|
-| 1 | Prüfsummen, Installation | `tools/hw-test/ff802-inputs-check.sh pre build-deb-inputs-dev1 build-release-v0.5.0-rc2`, dann `sudo dpkg -i build-deb-inputs-dev1/ff802-cc-auto_0.3.0~dev1_amd64.deb` (und, falls nicht installiert, `…/ff802-ucm-profile_0.4.0~dev1_all.deb`); `ff802-mixer-init --list \| head -3`; `ff802-input --list` | „all checks passed“; v5, 204, `0xCB67AE61`; Inst-Register 0x0809…0x0B09 |
-| 2 | CC-Umschaltung | Fireface aus, 10 s, ein; 20 s warten | Benachrichtigung „Class-Compliant-Modus aktiv“ |
-| 3 | Mixer-Initialisierung | `tools/hw-test/ff802-inputs-check.sh post "10 min ago"` | „all checks passed“ (204 × 2, Input 9–12 je 12, Matrix 12/132) |
-| 4 | Inst / INST-LEDs | je Eingang n = 10, 11, 12: `ff802-input --inst n on` (Probelauf), dann `ff802-input --inst n on --apply`, `SEND`; danach `--inst 10 off --apply` und wieder `on` | INST-LED von n geht an; bei `off` aus, bei `on` wieder an; 9 bleibt an; 48-V-LEDs bleiben aus |
-| 5 | Direct Monitoring | Bass nacheinander an 9, 10, 11, 12 (TS-Buchse), spielen | jeweils auf Phones 9/10 (und 11/12, Analog) hörbar, ähnlich laut bei ähnlichem Gain |
-| 6 | Gain | je Eingang: `tools/hw-test/ff802-inputs-hwtest.sh record n 6` einmal mit Gain in der Mitte, einmal mit Gain auf Minimum (gleich stark spielen) | RMS der Quelle n sinkt deutlich (≥ 10 dB); SIG-LED reagiert |
-| 7 | Aufnahme aller vier Quellen | `tools/hw-test/ff802-inputs-hwtest.sh record n` für n = 9…12, Bass jeweils an n | „passed“, deutlicher Pegel auf Analog Input n |
-| 8 | Übersprechen | in 7 enthalten | jede andere Quelle ≥ 20 dB leiser |
-| 9 | Wiedergabe-Regression | `FF802_T3_OUT=$PWD/build-t3-inputs2 bash tools/hw-test/ff802-t3-host.sh verify`; Musik nacheinander auf allen sechs Ausgängen | „verify PASSED“; jedes Paar nur auf seinem Ausgang, Lautstärken unverändert |
-| 10a | USB neu verbinden | Kabel ab, an; `ff802-inputs-check.sh post "5 min ago"`; INST-LEDs ansehen; 7 für einen Eingang | bestanden; INST-LEDs wie vorher |
-| 10b | Aus- und Einschalten | Gerät aus, ein; wie 10a | bestanden; **INST-LEDs: notieren, ob 10–12 an bleiben** (Persistenz von Inst) |
-| 11 | Rückweg (nur bei Bedarf) | siehe unten | Stand vor diesem Test |
+| 1 | Prüfsummen, Installation | `tools/hw-test/ff802-inputs-check.sh pre build-release-v0.6.0-rc1 build-release-v0.5.0-rc2`; `sudo dpkg -i build-release-v0.6.0-rc1/*.deb`; `ff802-cc --version` | „all checks passed“; `ff802-cc 0.6.0 (git <Revision von HEAD>, …)` |
+| 2 | Automatik und Mixer v5 | Fireface aus, ein; `tools/hw-test/ff802-inputs-check.sh post "10 min ago"` | „all checks passed“ |
+| 3 | `disable` ohne Rückfrage | `ff802-cc-auto off`; `sudo ff802-cc disable < /dev/null` | kein Prompt, Exit 0, Gerät `2a39:3fcd` |
+| 4 | `enable` ohne Rückfrage | `sudo ff802-cc enable < /dev/null` | kein Prompt, Port-Reset, Exit 0, Gerät `0424:3fdd`; danach `ff802-cc-auto on` |
+| 5 | `ff802-input` ohne Rückfrage | `ff802-input --inst 12 off` (Probelauf), `ff802-input --inst 12 off --apply < /dev/null`, dann `… on --apply` | Probelauf sendet nichts; INST-LED 12 aus, dann an |
+| 6 | Handlauf ohne Rückfrage | `ff802-mixer-init --apply < /dev/null` | 204 Nachrichten einmal, Exit 0 |
+| 7 | Rollback-Probelauf | `ff802-mixer-init --rollback-v5 --list`, `--dry-run` | 36 Werte, Prüfsumme `0xCDDC2EE5`; nichts gesendet |
+| 8 | Rollback (optional) | `ff802-mixer-init --rollback-v5 --apply`, Bass an Input 10: nicht mehr im Kopfhörer; danach `ff802-cc-auto mixer-init apply`: wieder hörbar | Input 10–12 aus bzw. wieder an; Input 9 unverändert hörbar |
+| 9 | Aufnahme und Übersprechen | `tools/hw-test/ff802-inputs-hwtest.sh record n` für einen oder mehrere Eingänge | „passed“ |
+| 10 | Regression | `FF802_T3_OUT=$PWD/build-t3-rc1 bash tools/hw-test/ff802-t3-host.sh verify`; Musik auf den Ausgängen | „verify PASSED“, Lautstärken und Standardausgang unverändert |
 
-Ergebnisse bitte mit den Ausgaben der Skripte und den Ordnernamen
-`build-diag-inputs/hwtest-…` zurückmelden; die Rohdaten bleiben dort.
+## 6. Rückweg (v0.6.0 → v0.5.0)
 
-## 5. Rückweg
+Was ein Paket-Downgrade am Gerät **nicht** ändert: Der Fireface behält
+seinen Mixerzustand und Inst. `ff802-cc-auto` 0.2.1 (v4) schreibt die 36
+Routings Input 10–12 → Ausgänge nicht; sie blieben nach einem bloßen
+Downgrade auf 30 %, und Inst bliebe gesetzt. Ein Aus- und Einschalten setzt
+den Mixer nicht zurück (nachgewiesen).
 
-Auf den veröffentlichten Stand v0.5.0 (Mixer v4, „Analog Input 1/2“):
+Gezieltes Rollback, **vor** dem Downgrade, mit angeschlossenem Gerät im
+CC-Modus und noch installiertem 0.3.0:
 
 ```sh
-sudo sh -c 'cd /home/bernhard/Develop/fireface802-cc/build-release-v0.5.0-rc2 && sha256sum -c SHA256SUMS &&
-  dpkg -i ff802-cc-auto_0.2.1_amd64.deb ff802-ucm-profile_0.3.1_all.deb'
+ff802-mixer-init --rollback-v5 --list      # die 36 Werte, kein Gerätezugriff
+ff802-mixer-init --rollback-v5 --dry-run   # Gerät, Karte, MIDI-Port; sendet nichts
+ff802-mixer-init --rollback-v5 --apply     # Input 10–12 → Ausgang 1–12 = 0x0000, einmal
+ff802-input --inst 10 off --apply          # nur falls Inst zurück soll (je Eingang)
+sudo apt install --allow-downgrades ./ff802-cc_0.5.0_amd64.deb \
+    ./ff802-cc-auto_0.2.1_amd64.deb ./ff802-ucm-profile_0.3.1_all.deb
 ```
 
-Nur Mixer v4 und ohne `ff802-input`, die vier Mono-Quellen behalten:
-nur `ff802-cc-auto_0.2.1_amd64.deb` installieren. Danach das Fireface
-einmal aus- und wieder einschalten.
+- Die Rollback-Liste enthält genau die 36 Adressen der v5-Einträge
+  169–204 mit dem am Gerät belegten Aus-Wert `0x0000` (Prüfsumme
+  `0xCDDC2EE5`), nichts anderes: nicht Input 9, nicht die Playback-Matrix,
+  nicht Inst oder 48 V. Sie wird vor dem Senden gegen die v5-Tabelle
+  geprüft; der Sendeweg lehnt jede abweichende Liste ab.
+- Ist die automatische Initialisierung an und wird das Gerät zwischen
+  Rollback und Downgrade neu verbunden, setzt v5 die Routings wieder; dann
+  das Rollback wiederholen. Nach dem Downgrade setzt v4 bei der nächsten
+  Verbindung seine 168 Werte; Input 10–12 bleiben aus.
+- Input 9 auf allen Ausgängen (30 %) und die Playback-Matrix bleiben wie in
+  v4. Nur `ff802-ucm-profile` 0.3.1 zurück: „Analog Input 1/2“ statt der
+  vier Mono-Quellen (Fireface danach einmal neu verbinden).
+- Das Rollback ist automatisch getestet, am Gerät noch nicht.
 
-Was danach im Gerät bleibt: Die 36 Routings Input 10–12 → Ausgänge
-bleiben auf 30 % (v4 schreibt sie nicht) und mit `ff802-input` gesetztes
-Inst bleibt, wie das Gerät es hält. Zurücksetzen bei Bedarf:
-`ff802-input --inst n off --apply` vor dem Rückweg; die Routings nur mit
-TotalMix FX oder OSCMix.
+## 7. Fehlersuche: einmalig ausgebliebene Initialisierung
+
+**Befund (Anwender, 2026-12-04):** Direkt nach der Installation von
+0.3.0~dev1 lief nach dem Aus- und Einschalten keine Initialisierung
+(keine Meldung im Journal). Gerät im CC-Modus erkannt; beide Units und die
+udev-Regel vorhanden; das USB-Gerät hatte das Tag `systemd`, aber keine
+Eigenschaft `SYSTEMD_WANTS`. Nach physischem Neuverbinden lief sie
+vollständig, ebenso danach beim Software-Moduswechsel mit Port-Reset und
+nach einer Stromunterbrechung.
+
+**Geprüft (Code und Paket):**
+
+- Die udev-Regel `70-ff802-cc-auto.rules` ist zwischen 0.2.1 und
+  0.3.0~dev1 byte-gleich; `SYSTEMD_WANTS` wird nur bei `ACTION=="add"`
+  gesetzt.
+- `postinst` führt `systemctl daemon-reload` und
+  `udevadm control --reload-rules` aus; `prerm`/`postrm` tun beim Upgrade
+  nichts. Es gibt bewusst kein `udevadm trigger` (die Installation soll
+  kein Gerät ansprechen).
+- dpkg ersetzt die Regeldatei atomar; ein Zeitfenster ohne Regel gibt es
+  dabei nicht.
+
+**Mögliche Ursachen (nicht belegt):** Das Ereignis des Wiedereinschaltens
+wurde nicht als `add` verarbeitet oder fiel in den Neuladevorgang der
+Regeln; ein von udev nachgeladener Gerätezustand ohne die Eigenschaft des
+`add`-Ereignisses; systemd hat die Geräte-Unit nicht als neu angesehen.
+Ohne das Journal dieses Zeitpunkts lässt sich keine davon nachweisen.
+
+**Ergebnis:** nicht reproduziertes Einzelereignis mit ungeklärter Ursache;
+keine Code-Änderung. Abhilfe: USB-Kabel neu stecken oder
+`ff802-cc-auto mixer-init apply`. Tritt es erneut auf, sofort und vor dem
+Neuverbinden (nur lesend):
+
+```sh
+tools/hw-test/ff802-inputs-check.sh udev   # udev-Eigenschaften, Regel, Units, Journal
+udevadm monitor --udev --property           # in einem zweiten Terminal beim nächsten Aus/Ein
+```

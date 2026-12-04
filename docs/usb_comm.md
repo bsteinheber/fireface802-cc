@@ -21,7 +21,7 @@ ersten echten Schreibzugriffs.
 ## Architektur
 
 ```
-tools/ff802_cc.c          Kommandozeile, Bestätigung am Terminal, Ausgabe
+tools/ff802_cc.c          Kommandozeile, letzte Prüfung, Ausgabe (keine Abfrage)
         │
         ▼
 src/cc_switch.c           Ablaufsteuerung (reines C, ohne libusb)
@@ -40,7 +40,7 @@ src/cc_switch.c           Ablaufsteuerung (reines C, ohne libusb)
 | `usb_backend.c` | `ff802_switch` | nein | Fehlercodes, Prüfung des Deskriptor-Layouts |
 | `cc_switch.c` | `ff802_switch` | nein | Ablauf, Auswahl, Fehlerzuordnung, Exit-Codes |
 | `usb_comm.c` | `ff802_comm` | ja | Umsetzung der Backend-Funktionen mit libusb |
-| `ff802_cc.c` | Programm | – | Bedienung, Bestätigung |
+| `ff802_cc.c` | Programm | – | Bedienung, letzte Prüfung vor dem Senden |
 
 `ff802-detect` linkt `ff802_comm` **nicht** und bleibt damit schreibfrei.
 
@@ -54,7 +54,7 @@ src/cc_switch.c           Ablaufsteuerung (reines C, ohne libusb)
 | 4 | Gerät öffnen | ✓ | ✓ | fehlende Rechte, getrennt |
 | 5 | Kernel-Treiber auf Interface 1 abfragen | ✓ | ✓ | Treiber gebunden |
 | 6 | Build-Sperre prüfen | – | ✓ | Schreiben nicht einkompiliert |
-| 7 | Bestätigung: Benutzer tippt `ENABLE` | – | ✓ | andere Eingabe |
+| 7 | Letzte Prüfung (Rückruf): das geöffnete Gerät ist das geprüfte; bis 0.5.0 zusätzlich Eingabe `ENABLE` | – | ✓ | Gerät verändert |
 | 8 | Interface 1 beanspruchen (claim) | – | ✓ | belegt, Rechte |
 | 9 | **Ein** Bulk-OUT-Transfer `01 00 44 BD` an `0x0C`, Timeout 1000 ms | – | ✓ | Timeout, unvollständig, Stall |
 | 10 | Interface freigeben (release) | – | ✓ | nur Warnung |
@@ -91,7 +91,7 @@ Es gilt:
 | Timeout | `bulk transfer timed out` | 4 |
 | weniger als 4 Bytes übertragen | `incomplete bulk transfer` | 4 |
 | Endpunkt-Stall | `endpoint 0x0C stalled` | 4 |
-| Benutzer bestätigt nicht | `aborted, not confirmed by user` | 5 |
+| letzte Prüfung vor dem Senden schlägt fehl | `aborted: the final check before sending failed` | 5 |
 | Build ohne Schreibfunktion | `USB writes are disabled in this build` | 5 |
 
 Exit-Code 4 bedeutet: **Der Zustand des Geräts ist unbekannt.** Bei einem
@@ -106,7 +106,8 @@ Die CMake-Option `FF802_ENABLE_USB_WRITE` ist standardmäßig `OFF`. Dann
 - werden `libusb_claim_interface`, `libusb_release_interface` und
   `libusb_bulk_transfer` nicht einkompiliert. Die Backend-Funktionen geben
   `FF802_USB_ERR_WRITE_DISABLED` zurück.
-- bricht `ff802-cc enable` nach den Prüfungen ab, noch vor der Bestätigung.
+- bricht `ff802-cc enable` nach den Prüfungen ab, noch vor der letzten Prüfung
+  und vor jedem Schreibzugriff.
 - meldet `ff802-cc --version` `(USB writes disabled)`.
 - stellt der Test `cc_binary_symbols` mit `nm` sicher, dass die fertige
   Binärdatei diese Funktionen tatsächlich nicht importiert.
