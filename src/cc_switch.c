@@ -237,7 +237,7 @@ const char *ff802_sw_status_str(ff802_sw_status st)
     case FF802_SW_KERNEL_DRIVER:       return "a kernel driver is bound to interface 1";
     case FF802_SW_DRIVER_CHECK_FAILED: return "could not query kernel driver state";
     case FF802_SW_WRITE_DISABLED:      return "USB writes are disabled in this build";
-    case FF802_SW_ABORTED:             return "aborted, not confirmed by user";
+    case FF802_SW_ABORTED:             return "aborted: the final check before sending failed";
     case FF802_SW_INTERFACE_BUSY:      return "interface 1 is in use by another program";
     case FF802_SW_CLAIM_FAILED:        return "could not claim interface 1";
     case FF802_SW_TIMEOUT:             return "bulk transfer timed out";
@@ -313,18 +313,6 @@ int ff802_sw_exit_code(ff802_sw_status st)
         break;
     }
     return FF802_CC_EXIT_CHECK_FAILED;
-}
-
-int ff802_confirm_answer_ok(const char *line)
-{
-    if (line == NULL)
-        return 0;
-    size_t wlen = strlen(FF802_CONFIRM_WORD);
-    if (strncmp(line, FF802_CONFIRM_WORD, wlen) != 0)
-        return 0;
-    const char *rest = line + wlen;
-    return strcmp(rest, "") == 0 || strcmp(rest, "\n") == 0 ||
-           strcmp(rest, "\r\n") == 0;
 }
 
 int ff802_parse_location(const char *s, uint8_t *bus, uint8_t *address)

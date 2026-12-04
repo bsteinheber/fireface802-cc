@@ -233,3 +233,18 @@ add_test(NAME auto_control
     COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_auto_control.sh
             ${PROJECT_SOURCE_DIR} $<TARGET_FILE:ff802-cc-autoswitch-sim>
             ${CMAKE_CURRENT_BINARY_DIR}/control-scratch)
+
+# ff802-cc (enable/disable without any interactive confirmation) with the
+# simulated USB backend, a fake sysfs/procfs and the simulated port reset.
+add_executable(ff802-cc-sim ${PROJECT_SOURCE_DIR}/tools/ff802_cc.c sim_usb.c)
+target_include_directories(ff802-cc-sim PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ff802-cc-sim PRIVATE ff802_switch ff802_auto)
+target_compile_definitions(ff802-cc-sim PRIVATE
+    FF802_CC_SIM=1 FF802_VERSION="${PROJECT_VERSION}" FF802_GIT_REVISION="sim"
+    FF802_BUILD_TYPE="sim")
+set_target_properties(ff802-cc-sim PROPERTIES C_EXTENSIONS ON)
+ff802_set_warnings(ff802-cc-sim)
+add_test(NAME cc_tool
+    COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test_cc_tool.sh
+            ${PROJECT_SOURCE_DIR} $<TARGET_FILE:ff802-cc-sim> ${CMAKE_NM}
+            ${CMAKE_CURRENT_BINARY_DIR}/cc-scratch)

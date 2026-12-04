@@ -5,7 +5,7 @@
  *
  *   list -> select -> layout check -> open -> kernel driver check
  *        -> [check only: stop here]
- *        -> write gate -> user confirmation -> claim -> one bulk write
+ *        -> write gate -> final check (callback) -> claim -> one bulk write
  *        -> release -> close
  *
  * Every step that can fail aborts the sequence; resources acquired so far
@@ -44,7 +44,7 @@ typedef enum ff802_sw_status {
     FF802_SW_KERNEL_DRIVER,       /* a kernel driver is bound to interface 1 */
     FF802_SW_DRIVER_CHECK_FAILED, /* kernel driver state unknown */
     FF802_SW_WRITE_DISABLED,      /* build does not allow USB writes */
-    FF802_SW_ABORTED,             /* user did not confirm */
+    FF802_SW_ABORTED,             /* the final check before sending refused */
     FF802_SW_INTERFACE_BUSY,      /* interface claimed by another program */
     FF802_SW_CLAIM_FAILED,        /* claim failed for another reason */
     FF802_SW_TIMEOUT,             /* bulk transfer timed out */
@@ -70,8 +70,10 @@ typedef enum ff802_sw_step {
 } ff802_sw_step;
 
 /*
- * Confirmation callback, called once right before the interface is
- * claimed. Must return non-zero only after an explicit user action.
+ * Final check, called once right before the interface is claimed, with
+ * the exact command. Returns non-zero to send. No user interaction: the
+ * caller re-checks the device (ff802-cc: the checked hub port; the
+ * automation: the connection and the lock); 0 sends nothing (ABORTED).
  */
 typedef int (*ff802_confirm_fn)(void *user, const ff802_usb_dev *target,
                                 const uint8_t cmd[FF802_REG_WORD_SIZE]);
@@ -81,7 +83,7 @@ typedef struct ff802_sw_options {
     int     select_location;   /* non-zero: only accept bus:address below */
     uint8_t bus;
     uint8_t address;
-    ff802_confirm_fn confirm;  /* required for FF802_SW_ENABLE_CC */
+    ff802_confirm_fn confirm;  /* final check, required for FF802_SW_ENABLE_CC */
     void   *confirm_user;
 } ff802_sw_options;
 
@@ -123,15 +125,6 @@ enum {
 };
 
 int ff802_sw_exit_code(ff802_sw_status st);
-
-/* Word the user has to type to confirm the switch. */
-#define FF802_CONFIRM_WORD "ENABLE"
-
-/*
- * True if a line read from the terminal is exactly FF802_CONFIRM_WORD,
- * optionally followed by "\n" or "\r\n".
- */
-int ff802_confirm_answer_ok(const char *line);
 
 /*
  * Parse "BUS:ADDRESS" (decimal, as printed by lsusb/ff802-detect, leading

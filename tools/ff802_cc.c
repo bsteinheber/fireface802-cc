@@ -3,12 +3,20 @@
  * proprietary USB mode to class-compliant mode.
  *
  *   ff802-cc check    diagnose only: never claims the interface or sends data
- *   ff802-cc enable   send the CC enable command once, after the user types
- *                     the confirmation word on an interactive terminal, then
- *                     reset the USB hub port of the device (disable=1/0)
+ *   ff802-cc enable   send the CC enable command once, then reset the USB
+ *                     hub port of the device (disable=1/0)
  *   ff802-cc disable  switch a unit in class-compliant mode back to
  *                     proprietary mode (USB-MIDI interface 3, as tested on
- *                     2026-11-19), after the user types the confirmation word
+ *                     2026-11-19)
+ *
+ * The command word itself authorises the write: there is no interactive
+ * confirmation (since 0.6.0) and no terminal is needed. All checks stay:
+ * device identity and descriptors, the hub port (enable), the automation
+ * state, running audio and interface 3 (disable), and a final re-check of
+ * the same device right before the one transfer.
+ *
+ * With FF802_CC_SIM the same source is built as a test program with the
+ * simulated USB backend and a fake sysfs/procfs below .
  */
 #define _POSIX_C_SOURCE 200809L
 
@@ -24,6 +32,11 @@
 #include "ff802/disable_check.h"
 #include "ff802/usb_comm.h"
 #include "ff802/usb_port.h"
+
+#ifdef FF802_CC_SIM
+#include <stdlib.h>
+#include "sim_usb.h"
+#endif
 
 #ifndef FF802_VERSION
 #define FF802_VERSION "unknown"
@@ -48,7 +61,7 @@ static void usage(FILE *out)
         "          present, that its USB descriptors match, that it can be\n"
         "          opened and that no kernel driver uses interface 1.\n"
         "          Never claims the interface and never sends data.\n"
-        "  enable  Run the same checks, then ask for confirmation and send the\n"
+        "  enable  Run the same checks, then send the\n"
         "          'enable class-compliant mode' command (01 00 44 BD) once to\n"
         "          bulk OUT endpoint 0x0C. Then it resets the USB hub port of\n"
         "          the device (sysfs disable=1, 2 s, disable=0; the port is\n"
@@ -59,7 +72,7 @@ static void usage(FILE *out)
         "          proprietary mode: checks the unit (exactly one original\n"
         "          Fireface 802, interface 3 = USB-MIDI with bulk OUT 0x07, bound\n"
         "          to snd-usb-audio), refuses while ff802-cc-auto is on or audio\n"
-        "          is running, asks for confirmation and sends the 16-byte\n"
+        "          is running, and sends the 16-byte\n"
         "          command once (libusb detaches snd-usb-audio from interface 3;\n"
         "          the ALSA card disappears). Then waits for 2a39:3fcd. Needs\n"
         "          root (sudo).\n"
@@ -72,7 +85,8 @@ static void usage(FILE *out)
         "Exit status:\n"
         "  0 success, 1 no suitable device, 2 usage error,\n"
         "  3 precondition failed (nothing sent), 4 transfer failed,\n"
-        "  5 not sent (aborted or writes disabled in this build),\n"
+        "  5 not sent (the final re-check before sending failed, or writes\n"
+        "    are disabled in this build),\n"
         "  6 transferred, but the new mode was not detected\n");
 }
 
@@ -83,6 +97,50 @@ static void print_bytes(FILE *out, const uint8_t *b, size_t n)
         fprintf(out, "%s%02X", i ? " " : "", b[i]);
 }
 
+/* Paths and USB backend: the real ones, or below $FF802_AUTO_ROOT (sim). */
+static void cc_roots(ff802_dchk_roots *r)
+{
+#ifdef FF802_CC_SIM
+    const char *root = getenv("FF802_AUTO_ROOT");
+    memset(r, 0, sizeof *r);
+    if (root == NULL || root[0] != '/' || ff802_auto_paths_below(&r->paths, root) != 0) {
+        fprintf(stderr, "ff802-cc (sim): FF802_AUTO_ROOT must be an absolute path\n");
+        exit(FF802_CC_EXIT_USAGE);
+    }
+    snprintf(r->proc_asound, sizeof r->proc_asound, "%s/proc/asound", root);
+#else
+    ff802_dchk_default_roots(r);
+#endif
+}
+
+static ff802_usb_err cc_usb_open(const ff802_dchk_roots *r, ff802_usb_backend *be)
+{
+#ifdef FF802_CC_SIM
+    return sim_usb_open(&r->paths, be);
+#else
+    (void)r;
+    return ff802_usb_comm_init(be);
+#endif
+}
+
+static void cc_usb_close(ff802_usb_backend *be)
+{
+#ifdef FF802_CC_SIM
+    sim_usb_close(be);
+#else
+    ff802_usb_comm_exit(be);
+#endif
+}
+
+static int cc_write_enabled(void)
+{
+#ifdef FF802_CC_SIM
+    return 1;
+#else
+    return ff802_usb_comm_write_enabled();
+#endif
+}
+
 /* enable: USB hub port reset after the transfer (hardware test 2026-11-19) */
 typedef struct enable_ctx {
     int                    port_reset;  /* 0 with --no-port-reset */
@@ -90,12 +148,15 @@ typedef struct enable_ctx {
     const ff802_usb_port  *port;
 } enable_ctx;
 
-/* Interactive confirmation on the controlling terminal. */
-static int confirm_on_tty(void *user, const ff802_usb_dev *target,
-                          const uint8_t cmd[FF802_REG_WORD_SIZE])
+/*
+ * Final step before the one transfer (ff802_sw_options.confirm): show what
+ * is sent and check that the opened device is the one whose port was
+ * checked. No user input. Returns 0 to send nothing.
+ */
+static int enable_final_check(void *user, const ff802_usb_dev *target,
+                              const uint8_t cmd[FF802_REG_WORD_SIZE])
 {
     const enable_ctx *c = user;
-    char line[64];
     char desc[160];
 
     ff802_format_device(target, ff802_classify(target->vid, target->pid),
@@ -111,19 +172,14 @@ static int confirm_on_tty(void *user, const ff802_usb_dev *target,
                "  %s\n"
                "  disable=1, %u s, disable=0 (only this port). The device is\n"
                "  expected to come back as 0424:3fdd.\n"
-               "The command is sent exactly once and is not retried.\n\n"
-               "Type %s to send the command, anything else aborts: ",
-               c->port->dir, FF802_PORT_OFF_MS / 1000u, FF802_CONFIRM_WORD);
+               "The command is sent exactly once and is not retried.\n",
+               c->port->dir, FF802_PORT_OFF_MS / 1000u);
     else
         printf("\n\nThe device is expected to switch only after the next USB\n"
                "disconnect or power cycle (no port reset: --no-port-reset).\n"
-               "The command is sent exactly once and is not retried.\n\n"
-               "Type %s to send the command, anything else aborts: ",
-               FF802_CONFIRM_WORD);
+               "The command is sent exactly once and is not retried.\n");
     fflush(stdout);
 
-    if (fgets(line, sizeof line, stdin) == NULL || !ff802_confirm_answer_ok(line))
-        return 0;
     if (c != NULL && c->port_reset && !ff802_sysfs_matches_usb_dev(c->dev, target)) {
         fprintf(stderr, "ff802-cc: the selected device is not the one whose port was "
                         "checked; nothing sent\n");
@@ -168,14 +224,20 @@ static int enable_preflight(const ff802_sw_options *opt, const char *sysfs,
 }
 
 /* After a successful enable transfer. Returns the exit code. */
-static int enable_port_reset(const char *sysfs, const ff802_sysfs_dev *dev)
+static int enable_port_reset(const ff802_dchk_roots *roots, const ff802_sysfs_dev *dev)
 {
+    const char *sysfs = roots->paths.sysfs_root;
+    const ff802_port_ops *ops = NULL;
+#ifdef FF802_CC_SIM
+    ff802_port_ops pops;
+    ops = sim_port_setup(&roots->paths, dev->kernel_name, &pops);
+#endif
     ff802_psw_result r;
     printf("Resetting the USB hub port: disable=1, %u s, disable=0 ...\n",
            FF802_PORT_OFF_MS / 1000u);
     fflush(stdout);
     ff802_psw_status st = ff802_port_switch(sysfs, dev, FF802_PORT_OFF_MS, FF802_PORT_WAIT_MS,
-                                            FF802_MODE_CLASS_COMPLIANT, NULL, &r);
+                                            FF802_MODE_CLASS_COMPLIANT, ops, &r);
     if (st == FF802_PSW_OK) {
         printf("Switched: %s is now %04x:%04x (bus %03u, device %03u), class-compliant "
                "mode.\n", r.found.kernel_name, (unsigned)r.found.vid, (unsigned)r.found.pid,
@@ -213,7 +275,7 @@ static void print_result(const ff802_sw_options *opt,
             printf("\nCheck passed. 'enable' would send: ");
             print_bytes(stdout, cmd, sizeof cmd);
             printf("\nUSB writes in this build: %s\n",
-                   ff802_usb_comm_write_enabled() ? "enabled" : "disabled");
+                   cc_write_enabled() ? "enabled" : "disabled");
         } else if (port_reset) {
             printf("\nCommand transferred (%zu bytes).\n", res->transferred);
         } else {
@@ -268,11 +330,12 @@ typedef struct dis_ctx {
     const ff802_dchk_target *target;
 } dis_ctx;
 
-static int confirm_disable_tty(void *user, const ff802_usb_dev *target,
+/* Final step before the transfer: show it, then check everything again. */
+static int disable_final_check(void *user, const ff802_usb_dev *target,
                                const uint8_t *data, size_t len)
 {
     dis_ctx *c = user;
-    char line[64], desc[160], why[256];
+    char desc[160], why[256];
     uint8_t want[FF802_CC_DISABLE_MIDI_SIZE];
 
     if (len != sizeof want || ff802_cc_disable_midi(want) != FF802_OK ||
@@ -291,15 +354,10 @@ static int confirm_disable_tty(void *user, const ff802_usb_dev *target,
            "of the Fireface (all outputs and the input) disappears at once. The\n"
            "unit is then expected to switch to proprietary mode (2a39:3fcd)\n"
            "without a USB reset. The command is sent exactly once and is not\n"
-           "retried.\n\n"
-           "Type %s to send the command, anything else aborts: ",
-           FF802_DISABLE_CONFIRM_WORD);
+           "retried.\n");
     fflush(stdout);
-    if (fgets(line, sizeof line, stdin) == NULL ||
-        !ff802_disable_confirm_answer_ok(line))
-        return 0;
 
-    /* Everything again after the confirmation, right before the claim. */
+    /* Everything again, right before the claim. */
     ff802_dchk_target now;
     ff802_dchk_status st = ff802_disable_check(c->roots, 1, c->target->dev.bus,
                                                c->target->dev.devnum, &now,
@@ -355,13 +413,7 @@ static int cmd_disable(const ff802_sw_options *opt)
     ff802_dchk_target t;
     char why[256];
 
-    /* Refuse before touching USB if no human can confirm. */
-    if (!isatty(STDIN_FILENO)) {
-        fprintf(stderr, "ff802-cc: 'disable' requires an interactive "
-                        "terminal for confirmation.\n");
-        return FF802_CC_EXIT_USAGE;
-    }
-    ff802_dchk_default_roots(&roots);
+    cc_roots(&roots);
     ff802_dchk_status st = ff802_disable_check(&roots, opt->select_location, opt->bus,
                                                opt->address, &t, why, sizeof why);
     if (st != FF802_DCHK_OK) {
@@ -375,20 +427,24 @@ static int cmd_disable(const ff802_sw_options *opt)
            t.dev.kernel_name, (unsigned)t.dev.bus, (unsigned)t.dev.devnum, t.card);
 
     ff802_usb_backend be;
-    ff802_usb_err e = ff802_usb_comm_init(&be);
+    ff802_usb_err e = cc_usb_open(&roots, &be);
     if (e != FF802_USB_OK) {
         fprintf(stderr, "ff802-cc: libusb initialisation failed: %s\n",
                 ff802_usb_err_str(e));
         return FF802_CC_EXIT_CHECK_FAILED;
     }
+#ifdef FF802_CC_SIM
+    sim_usb_allow_detach_claim(&be);
+#else
     ff802_usb_comm_allow_detach_claim(&be);
+#endif
     dis_ctx ctx = { .roots = &roots, .target = &t };
     ff802_dis_options dopt = { .select_location = 1, .bus = t.dev.bus,
                                .address = t.dev.devnum,
-                               .confirm = confirm_disable_tty, .confirm_user = &ctx };
+                               .confirm = disable_final_check, .confirm_user = &ctx };
     ff802_sw_result res;
     ff802_disable_run(&be, &dopt, stdout, &res);
-    ff802_usb_comm_exit(&be);
+    cc_usb_close(&be);
     print_disable_result(&res);
     if (res.status != FF802_SW_OK)
         return ff802_sw_exit_code(res.status);
@@ -435,7 +491,7 @@ int main(int argc, char **argv)
         if (strcmp(a, "-V") == 0 || strcmp(a, "--version") == 0) {
             printf("ff802-cc %s (git %s, %s, USB writes %s)\n", FF802_VERSION,
                    FF802_GIT_REVISION, FF802_BUILD_TYPE,
-                   ff802_usb_comm_write_enabled() ? "enabled" : "disabled");
+                   cc_write_enabled() ? "enabled" : "disabled");
             return FF802_CC_EXIT_OK;
         }
         if (strcmp(a, "--device") == 0) {
@@ -477,7 +533,9 @@ int main(int argc, char **argv)
     if (strcmp(command, "disable") == 0)
         return cmd_disable(&opt);
 
-    const char *sysfs = "/sys";
+    ff802_dchk_roots roots;
+    cc_roots(&roots);
+    const char *sysfs = roots.paths.sysfs_root;
     ff802_sysfs_dev dev;
     ff802_usb_port port;
     enable_ctx ectx = { .port_reset = 0, .dev = &dev, .port = &port };
@@ -485,12 +543,6 @@ int main(int argc, char **argv)
     memset(&port, 0, sizeof port);
 
     if (strcmp(command, "enable") == 0) {
-        /* Refuse before touching USB if no human can confirm. */
-        if (!isatty(STDIN_FILENO)) {
-            fprintf(stderr, "ff802-cc: 'enable' requires an interactive "
-                            "terminal for confirmation.\n");
-            return FF802_CC_EXIT_USAGE;
-        }
         if (!no_port_reset) {
             int rc = enable_preflight(&opt, sysfs, &dev, &port);
             if (rc >= 0)
@@ -498,14 +550,14 @@ int main(int argc, char **argv)
             ectx.port_reset = 1;
         }
         opt.action = FF802_SW_ENABLE_CC;
-        opt.confirm = confirm_on_tty;
+        opt.confirm = enable_final_check;
         opt.confirm_user = &ectx;
     } else {
         opt.action = FF802_SW_CHECK;
     }
 
     ff802_usb_backend be;
-    ff802_usb_err e = ff802_usb_comm_init(&be);
+    ff802_usb_err e = cc_usb_open(&roots, &be);
     if (e != FF802_USB_OK) {
         fprintf(stderr, "ff802-cc: libusb initialisation failed: %s\n",
                 ff802_usb_err_str(e));
@@ -514,10 +566,10 @@ int main(int argc, char **argv)
 
     ff802_sw_result res;
     ff802_switch_run(&be, &opt, stdout, &res);
-    ff802_usb_comm_exit(&be);
+    cc_usb_close(&be);
 
     print_result(&opt, &res, ectx.port_reset);
     if (res.status == FF802_SW_OK && opt.action == FF802_SW_ENABLE_CC && ectx.port_reset)
-        return enable_port_reset(sysfs, &dev);
+        return enable_port_reset(&roots, &dev);
     return ff802_sw_exit_code(res.status);
 }

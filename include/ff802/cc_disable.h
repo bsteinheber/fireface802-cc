@@ -6,7 +6,7 @@
  *
  *   list -> exactly one Fireface 802 in CC mode (0424:3fdd) -> layout of
  *   interface 3 (bulk OUT 0x07, 512 bytes) -> open -> kernel driver state
- *   (snd-usb-audio expected, only logged) -> write gate -> confirmation
+ *   (snd-usb-audio expected, only logged) -> write gate -> final check
  *   (gets the exact bytes) -> claim with automatic kernel driver detach
  *   -> ONE bulk transfer of the 16 bytes, timeout 3000 ms, no retry ->
  *   release (libusb re-attaches the driver; failing is expected when the
@@ -36,10 +36,8 @@ extern "C" {
 #define FF802_DIS_MAX_PACKET 512u
 #define FF802_DIS_TIMEOUT_MS 3000u
 
-/* Word the user has to type to confirm the switch back. */
-#define FF802_DISABLE_CONFIRM_WORD "DISABLE"
-
-/* Called once right before the claim, with the exact bytes to be sent. */
+/* Final check, called once right before the claim, with the exact bytes
+ * to be sent; non-zero to send, 0 sends nothing (ABORTED). No user input. */
 typedef int (*ff802_confirm_data_fn)(void *user, const ff802_usb_dev *target,
                                      const uint8_t *data, size_t len);
 
@@ -47,7 +45,7 @@ typedef struct ff802_dis_options {
     int     select_location;   /* non-zero: only accept bus:address below */
     uint8_t bus;
     uint8_t address;
-    ff802_confirm_data_fn confirm;   /* required */
+    ff802_confirm_data_fn confirm;   /* final check, required */
     void   *confirm_user;
 } ff802_dis_options;
 
@@ -62,9 +60,6 @@ const char *ff802_disable_layout_str(ff802_layout_status st);
 
 /* Messages of the disable sequence (interface 3, endpoint 0x07). */
 const char *ff802_disable_status_str(ff802_sw_status st);
-
-/* Exactly FF802_DISABLE_CONFIRM_WORD, optionally with "\n" / "\r\n". */
-int ff802_disable_confirm_answer_ok(const char *line);
 
 #ifdef __cplusplus
 }

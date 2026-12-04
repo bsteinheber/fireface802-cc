@@ -12,8 +12,9 @@
  *
  * --list prints the 204 messages (no device access). --dry-run finds the
  * unit, its sound card and the MIDI port and sends nothing. --apply does
- * the same, shows what will be sent, asks for SEND on a terminal and sends
- * the 204 messages over one subscription (10 ms apart, 200 ms before
+ * the same, shows what will be sent and sends the 204 messages (no
+ * interactive confirmation since 0.6.0: --apply authorises it; no terminal
+ * needed) over one subscription (10 ms apart, 200 ms before
  * unsubscribing). No retry; nothing is read from the unit.
  *
  * The unit is the named connection or the only Fireface 802 in CC mode;
@@ -36,7 +37,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 #include "ff802/auto_state.h"
 #include "ff802/mixer_init.h"
@@ -78,11 +78,12 @@ static void usage(FILE *out)
         "\n"
         "  --list     print the 204 messages; no device access\n"
         "  --dry-run  find the unit, its sound card and MIDI port; send nothing\n"
-        "  --apply    the same, then ask for SEND and send the 204 messages\n"
+        "  --apply    the same, then send the 204 messages\n"
         "\n"
         "WARNING: 0 dB on the headphone outputs Phones 9-12 can be very loud.\n"
         "\n"
-        "Exit status: 0 ok, 2 usage, 3 nothing sent, 4 stopped while sending.\n");
+        "Exit status: 0 ok, 2 usage, 3 nothing sent (no unit, port or check\n"
+        "failed, writes not compiled in), 4 stopped while sending.\n");
 }
 
 static void list_messages(void)
@@ -111,28 +112,15 @@ static void list_messages(void)
     }
 }
 
-static int confirm(void *user, const ff802_mixer_result *found)
+/* Shown right before sending (ff802_mixer_options.confirm); no user input. */
+static int announce(void *user, const ff802_mixer_result *found)
 {
     (void)user;
-#ifndef FF802_MIXER_INIT_SIM
-    if (!isatty(STDIN_FILENO)) {
-        printf("refused: --apply needs an interactive terminal\n");
-        return 0;
-    }
-#endif
-    char line[32];
-    printf("\nAbout to send the %u messages above to MIDI port %d:%d '%s' (card %d).\n"
-           "Headphones off / amplifiers down: the outputs are set to 0 dB.\n"
-           "Type SEND to send them (anything else aborts): ", FF802_MIXER_INIT_COUNT,
-           found->client, found->port, found->port_name, found->card);
+    printf("Sending the %u messages above to MIDI port %d:%d '%s' (card %d).\n"
+           "Headphones off / amplifiers down: the outputs are set to 0 dB.\n",
+           FF802_MIXER_INIT_COUNT, found->client, found->port, found->port_name, found->card);
     fflush(stdout);
-    char *got = fgets(line, sizeof line, stdin);
-    if (!isatty(STDIN_FILENO))
-        printf("\n");             /* keep the log line based without a terminal */
-    if (got == NULL)
-        return 0;
-    line[strcspn(line, "\n")] = '\0';
-    return strcmp(line, "SEND") == 0;
+    return 1;
 }
 
 int main(int argc, char **argv)
@@ -191,7 +179,7 @@ int main(int argc, char **argv)
     ff802_mixer_default_options(&o);
 #endif
     o.dry_run = !apply;
-    o.confirm = apply ? confirm : NULL;
+    o.confirm = apply ? announce : NULL;
 
     printf("ff802-mixer-init %s: %s\n", FF802_VERSION, apply ? "apply" : "dry run");
     printf("mixer writes in this program: %s\n", f.write_enabled ? "compiled in" : "NOT compiled in");

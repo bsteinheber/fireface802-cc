@@ -251,15 +251,3 @@ const char *ff802_disable_status_str(ff802_sw_status st)
     }
     return ff802_sw_status_str(st);
 }
-
-int ff802_disable_confirm_answer_ok(const char *line)
-{
-    if (line == NULL)
-        return 0;
-    size_t wlen = strlen(FF802_DISABLE_CONFIRM_WORD);
-    if (strncmp(line, FF802_DISABLE_CONFIRM_WORD, wlen) != 0)
-        return 0;
-    const char *rest = line + wlen;
-    return strcmp(rest, "") == 0 || strcmp(rest, "\n") == 0 ||
-           strcmp(rest, "\r\n") == 0;
-}

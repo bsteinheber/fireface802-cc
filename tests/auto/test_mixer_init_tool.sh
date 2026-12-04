@@ -2,7 +2,7 @@
 # Manual mixer initialisation (ff802-mixer-init), without hardware:
 #  - the simulation build (simulated MIDI backend, fake sysfs below a
 #    private root): --list, --dry-run, --apply with the 204 messages byte
-#    for byte and in order, confirmation, unit selection, lock, all
+#    for byte and in order, no confirmation needed, unit selection, lock, all
 #    failures;
 #  - the real program: only --help, --version, --list and usage errors
 #    (nothing that reaches sysfs or ALSA), and its symbols with nm.
@@ -336,16 +336,23 @@ ok "--apply twice: the same 204 values again, nothing else" \
     '[ "$rc" = 0 ] && [ "$(sysex)" = 408 ] && [ "$(sent_list | head -n 204)" = "$first" ] &&
      [ "$(sent_list | tail -n 204)" = "$EXPECTED" ]'
 
-for answer in "" "send" "yes" "SEND " "SENDSEND"; do
+# no interactive confirmation (since 0.6.0): --apply alone authorises the
+# run; stdin is never read, there is no terminal here
+for answer in "" "no" "abort" "SEND"; do
     reset 20
     rc=$(mi "$answer" --apply)
-    ok "--apply confirmation '$answer': aborted, nothing connected or sent" \
-        '[ "$rc" = 3 ] && [ "$(connects)" = 0 ] && [ "$(sysex)" = 0 ] && grep -q "^result: aborted" "$T/out.txt"'
+    ok "--apply without a terminal, stdin '$answer': no prompt, the 204 messages once, exit 0" \
+        '[ "$rc" = 0 ] && [ "$(connects)" = 1 ] && [ "$(sysex)" = 204 ] && [ "$(sent_list)" = "$EXPECTED" ] &&
+         ! grep -qi "type SEND\|interactive terminal\|anything else aborts" "$T/out.txt" &&
+         grep -q "^Sending the 204 messages above to MIDI port 20:1" "$T/out.txt"'
 done
+reset 20
+rc=$(env FF802_AUTO_ROOT="$R" "$SIM" --apply < /dev/null > "$T/out.txt" 2>&1; echo $?)
+ok "--apply with stdin /dev/null: sent, exit 0" '[ "$rc" = 0 ] && [ "$(sysex)" = 204 ]'
 
 reset 20
 rc=$(FF802_SIM_MIXER_WRITE=0 mi SEND --apply)
-ok "--apply in a build without writes: refused before asking" \
+ok "--apply in a build without writes: refused, nothing connected" \
     '[ "$rc" = 3 ] && [ "$(connects)" = 0 ] && ! grep -q "Type SEND" "$T/out.txt" &&
      grep -q "^result: disabled-build" "$T/out.txt"'
 

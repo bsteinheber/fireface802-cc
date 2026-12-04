@@ -1,5 +1,6 @@
 # Run a command and check its exact exit code and (optionally) output.
-# stdin is always /dev/null, i.e. never an interactive terminal.
+# stdin is always /dev/null, i.e. never an interactive terminal (no command
+# of this project needs one since 0.6.0).
 #
 # Usage: cmake -DCMD=<prog> "-DARGS=a|b" -DEXPECT_RC=<n>
 #              [-DEXPECT_REGEX=<regex>] -P run_expect.cmake

@@ -9,8 +9,8 @@
  * --list shows the inputs, what can be set and how (no device access).
  * --inst without --apply is a dry run: it shows the one register write,
  * finds the unit, its sound card and the MIDI port and sends nothing.
- * With --apply it asks for SEND on a terminal and sends exactly this one
- * message (ff802_mixer_run with a list of one entry; the same unit
+ * With --apply it sends exactly this one message (no interactive
+ * confirmation since 0.6.0: --apply authorises it; no terminal needed) (ff802_mixer_run with a list of one entry; the same unit
  * selection, lock, port check and connection re-check as ff802-mixer-init).
  *
  * Settable: Inst (TS jack instead of XLR), on or off, one input at a time.
@@ -33,7 +33,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 #include "ff802/auto_state.h"
 #include "ff802/input_ctl.h"
@@ -68,7 +67,7 @@ static void usage(FILE *out)
         "  --inst N on   input N uses the TS jack (instrument, high impedance)\n"
         "  --inst N off  input N uses the XLR socket\n"
         "                without --apply: dry run (unit and port found, nothing sent)\n"
-        "  --apply       ask for SEND, then send exactly this one register write\n"
+        "  --apply       send exactly this one register write\n"
         "\n"
         "Not settable here: 48 V phantom power (never written by this program)\n"
         "and the gain of inputs 9..12 (front knobs). Nothing is read back from\n"
@@ -109,30 +108,17 @@ static void list_inputs(void)
            FF802_MIXER_INIT_ID);
 }
 
-static int confirm(void *user, const ff802_mixer_result *found)
+/* Shown right before sending (ff802_mixer_options.confirm); no user input. */
+static int announce(void *user, const ff802_mixer_result *found)
 {
     const ff802_mixer_entry *e = user;
-#ifndef FF802_INPUT_SIM
-    if (!isatty(STDIN_FILENO)) {
-        printf("refused: --apply needs an interactive terminal\n");
-        return 0;
-    }
-#endif
-    char line[32];
-    printf("\nAbout to switch Inst of input %u %s (register 0x%04X = %u) through MIDI\n"
-           "port %d:%d '%s' (card %d). Turn the monitoring volume down: the source\n"
-           "of the input changes between XLR and TS jack.\n"
-           "Type SEND to send it (anything else aborts): ", (unsigned)e->source,
+    printf("Switching Inst of input %u %s (register 0x%04X = %u) through MIDI port\n"
+           "%d:%d '%s' (card %d). Turn the monitoring volume down: the source of\n"
+           "the input changes between XLR and TS jack.\n", (unsigned)e->source,
            e->value ? "ON" : "OFF", (unsigned)e->addr, (unsigned)e->value, found->client,
            found->port, found->port_name, found->card);
     fflush(stdout);
-    char *got = fgets(line, sizeof line, stdin);
-    if (!isatty(STDIN_FILENO))
-        printf("\n");
-    if (got == NULL)
-        return 0;
-    line[strcspn(line, "\n")] = '\0';
-    return strcmp(line, "SEND") == 0;
+    return 1;
 }
 
 static int parse_input(const char *s, unsigned *out)
@@ -233,7 +219,7 @@ int main(int argc, char **argv)
     o.count = 1;
     o.passes = 1;
     o.dry_run = !apply;
-    o.confirm = apply ? confirm : NULL;
+    o.confirm = apply ? announce : NULL;
     o.confirm_user = &e;
 
     printf("ff802-input %s: %s\n", FF802_VERSION, apply ? "apply" : "dry run");

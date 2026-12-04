@@ -2,7 +2,7 @@
 # Input stage tool (ff802-input), without hardware:
 #  - the simulation build (simulated MIDI backend, fake sysfs below a
 #    private root): --list, dry run, --apply sends exactly one Inst write
-#    (bytes computed independently below), confirmation, refused options
+#    (bytes computed independently below), no confirmation, refused options
 #    (48 V, gain), unit selection, failures;
 #  - the real program: only --help, --version, --list and usage errors
 #    (nothing that reaches sysfs or ALSA), and its symbols with nm.
@@ -151,15 +151,25 @@ done
 ok "nothing but the Inst register was ever sent (no ..08 = 48 V, no mixer table)" \
     '! grep -q "^mixer: set 0x0.08\|configuration ff802-mixer-init" "$T/out.txt"'
 
-for answer in "" "send" "yes" "SEND " "SENDSEND"; do
+# no interactive confirmation (since 0.6.0): --apply alone authorises it
+for answer in "" "no" "abort"; do
     reset
     rc=$(run "$answer" --inst 10 on --apply)
-    ok "--apply confirmation '$answer': aborted, nothing connected or sent" \
-        '[ "$rc" = 3 ] && [ "$(connects)" = 0 ] && [ "$(sysex)" = 0 ] && grep -q "^result: aborted" "$T/out.txt"'
+    ok "--apply without a terminal, stdin '$answer': no prompt, the one write, exit 0" \
+        '[ "$rc" = 0 ] && [ "$(connects)" = 1 ] && [ "$(sysex)" = 1 ] && [ "$(sent_list)" = "$(enc 0x0909 1)" ] &&
+         ! grep -qi "type SEND\|interactive terminal\|anything else aborts" "$T/out.txt" &&
+         grep -q "^Switching Inst of input 10 ON (register 0x0909 = 1)" "$T/out.txt"'
 done
 reset
+rc=$(env FF802_AUTO_ROOT="$R" "$SIM" --inst 12 off --apply < /dev/null > "$T/out.txt" 2>&1; echo $?)
+ok "--apply with stdin /dev/null: sent, exit 0" '[ "$rc" = 0 ] && [ "$(sysex)" = 1 ] && [ "$(sent_list)" = "$(enc 0x0B09 0)" ]'
+reset
+rc=$(run "" --inst 10 on)
+ok "without --apply still only a dry run (nothing connected or sent), also without a terminal" \
+    '[ "$rc" = 0 ] && [ "$(connects)" = 0 ] && [ "$(sysex)" = 0 ] && grep -q "^result: dry-run" "$T/out.txt"'
+reset
 rc=$(FF802_SIM_MIXER_WRITE=0 run SEND --inst 10 on --apply)
-ok "--apply in a build without writes: refused before asking" \
+ok "--apply in a build without writes: refused, nothing connected" \
     '[ "$rc" = 3 ] && [ "$(connects)" = 0 ] && ! grep -q "Type SEND" "$T/out.txt" &&
      grep -q "^result: disabled-build" "$T/out.txt"'
 

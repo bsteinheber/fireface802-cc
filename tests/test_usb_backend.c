@@ -61,25 +61,6 @@ static void test_layout_errors(void)
     CHECK(ff802_check_layout(&l) == FF802_LAYOUT_OK);
 }
 
-static void test_confirm_answer(void)
-{
-    CHECK(ff802_confirm_answer_ok("ENABLE"));
-    CHECK(ff802_confirm_answer_ok("ENABLE\n"));
-    CHECK(ff802_confirm_answer_ok("ENABLE\r\n"));
-
-    CHECK(!ff802_confirm_answer_ok(NULL));
-    CHECK(!ff802_confirm_answer_ok(""));
-    CHECK(!ff802_confirm_answer_ok("\n"));
-    CHECK(!ff802_confirm_answer_ok("y\n"));
-    CHECK(!ff802_confirm_answer_ok("yes\n"));
-    CHECK(!ff802_confirm_answer_ok("enable\n"));
-    CHECK(!ff802_confirm_answer_ok(" ENABLE\n"));
-    CHECK(!ff802_confirm_answer_ok("ENABLE \n"));
-    CHECK(!ff802_confirm_answer_ok("ENABLED\n"));
-    CHECK(!ff802_confirm_answer_ok("ENABL\n"));
-    CHECK(!ff802_confirm_answer_ok("ENABLE\nENABLE\n"));
-}
-
 static void test_parse_location(void)
 {
     uint8_t bus = 0, addr = 0;
@@ -141,7 +122,6 @@ int main(void)
 {
     test_layout_ok();
     test_layout_errors();
-    test_confirm_answer();
     test_parse_location();
     test_exit_codes();
     test_strings();

@@ -90,8 +90,10 @@ if(FF802_HAVE_TOOLS)
     add_test(NAME test_write_gate COMMAND test_write_gate)
 
     # ff802-cc command line, checked with exact exit codes. None of these
-    # reach the USB layer: arguments are validated first, and 'enable'
-    # refuses to run without an interactive terminal (stdin is /dev/null).
+    # reach sysfs or the USB layer: only argument errors and --help/--version.
+    # enable and disable themselves (no interactive confirmation since
+    # 0.6.0) are tested with the simulation build (tests/auto, cc_tool), never
+    # with the real program against the host's sysfs.
     function(ff802_cli_test name rc regex)
         add_test(NAME ${name}
             COMMAND ${CMAKE_COMMAND}
@@ -106,26 +108,17 @@ if(FF802_HAVE_TOOLS)
     ff802_cli_test(cc_cli_no_command 2 "Usage: ff802-cc")
     ff802_cli_test(cc_cli_unknown_command 2 "unexpected argument 'switch'" "switch")
     ff802_cli_test(cc_cli_two_commands 2 "unexpected argument" "check|enable")
-    # disable refuses without an interactive terminal, before reading
-    # sysfs or touching USB (stdin is /dev/null)
-    ff802_cli_test(cc_cli_disable 2 "'disable' requires an interactive terminal" "disable")
-    # --no-port-reset belongs to enable; enable refuses without a terminal
-    # before the port check
+    # --no-port-reset belongs to enable
     ff802_cli_test(cc_cli_no_port_reset_check 2 "only valid with 'enable'"
         "--no-port-reset|check")
     ff802_cli_test(cc_cli_no_port_reset_disable 2 "only valid with 'enable'"
         "--no-port-reset|disable")
-    ff802_cli_test(cc_cli_enable_port_reset_needs_tty 2 "requires an interactive terminal"
-        "--no-port-reset|enable")
-    ff802_cli_test(cc_cli_disable_device 2 "'disable' requires an interactive terminal"
-        "--device|3:19|disable")
     ff802_cli_test(cc_cli_disable_help 0 "disable Switch a unit in class-compliant mode" "--help")
     ff802_cli_test(cc_cli_disable_twice 2 "unexpected argument" "disable|disable")
     ff802_cli_test(cc_cli_device_missing 2 "--device expects" "--device")
     ff802_cli_test(cc_cli_device_invalid 2 "--device expects" "--device|3-18|check")
-    ff802_cli_test(cc_cli_enable_needs_tty 2 "requires an interactive terminal" "enable")
-    ff802_cli_test(cc_cli_enable_device_needs_tty 2 "requires an interactive terminal"
-        "--device|3:18|enable")
+    ff802_cli_test(cc_cli_enable_twice 2 "unexpected argument" "enable|enable")
+    ff802_cli_test(cc_cli_help_no_confirmation 0 "final re-check before sending failed" "--help")
 
     # Inspect the linked binaries (independent of the sources).
     set(always_forbidden

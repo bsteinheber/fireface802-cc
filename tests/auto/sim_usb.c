@@ -117,6 +117,12 @@ static ff802_usb_err s_layout(void *self, const ff802_usb_dev *dev, uint8_t ifac
     out->config_value = 1;
     out->has_interface = 1;
     out->num_endpoints = 2;
+    if (iface == 3) {             /* CC mode: USB-MIDI, the disable command (ff802-cc) */
+        out->eps[0] = (ff802_ep_info){ .address = 0x86, .attributes = 0x02, .max_packet = 512 };
+        out->eps[1] = (ff802_ep_info){ .address = env_is("FF802_SIM_LAYOUT", "bad") ? 0x08 : 0x07,
+                                       .attributes = 0x02, .max_packet = 512 };
+        return FF802_USB_OK;
+    }
     out->eps[0] = (ff802_ep_info){ .address = 0x8C, .attributes = 0x02, .max_packet = 512 };
     out->eps[1] = (ff802_ep_info){ .address = env_is("FF802_SIM_LAYOUT", "bad") ? 0x0D : 0x0C,
                                    .attributes = 0x02, .max_packet = 512 };
@@ -194,6 +200,18 @@ static ff802_usb_err s_claim(void *self, ff802_usb_handle h, uint8_t iface)
     return env_err("FF802_SIM_CLAIM_ERR");
 }
 
+static ff802_usb_err s_claim_detach(void *self, ff802_usb_handle h, uint8_t iface)
+{
+    (void)h;
+    slog(self, "claim-detach if %u", (unsigned)iface);
+    return env_err("FF802_SIM_CLAIM_ERR");
+}
+
+void sim_usb_allow_detach_claim(ff802_usb_backend *be)
+{
+    be->claim_detach = s_claim_detach;
+}
+
 static ff802_usb_err s_release(void *self, ff802_usb_handle h, uint8_t iface)
 {
     (void)h;
@@ -214,7 +232,7 @@ static ff802_usb_err s_write(void *self, ff802_usb_handle h, uint8_t ep,
         nanosleep(&ts, NULL);
     }
     char bytes[64] = "";
-    for (size_t i = 0; i < len && i < 8; i++) {
+    for (size_t i = 0; i < len && i < 16; i++) {
         char b[4];
         snprintf(b, sizeof b, "%s%02X", i ? " " : "", data[i]);
         strncat(bytes, b, sizeof bytes - strlen(bytes) - 1u);
@@ -234,6 +252,12 @@ static ff802_usb_err s_write(void *self, ff802_usb_handle h, uint8_t ep,
     ff802_usb_err e = env_err("FF802_SIM_WRITE_ERR");
     if (e != FF802_USB_OK && shortw == NULL)
         *transferred = 0;
+    /* FF802_SIM_DISABLE_SWITCH=1: the disable command (ep 0x07) switches the
+     * unit to proprietary mode at once (as on the unit, without a reset) */
+    if (e == FF802_USB_OK && ep == 0x07 && env_is("FF802_SIM_DISABLE_SWITCH", "1") && d != NULL) {
+        sysfs_attr(s, s->names[s->opened], "idVendor", "2a39");
+        sysfs_attr(s, s->names[s->opened], "idProduct", "3fcd");
+    }
     return e;
 }
 

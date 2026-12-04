@@ -1,5 +1,6 @@
 /*
- * Simulated USB backend of the test program ff802-cc-autoswitch-sim.
+ * Simulated USB backend of the test programs ff802-cc-autoswitch-sim and
+ * ff802-cc-sim.
  * Does not link libusb: the devices come from the fake sysfs tree below
  * $FF802_AUTO_ROOT/sys, every call is appended to $FF802_AUTO_ROOT/usb.log
  * ("write ep=0x0C bytes=01 00 44 BD bus=3 addr=19" for a transfer).
@@ -17,6 +18,8 @@
  *   FF802_SIM_UNPLUG_ON_OPEN=1    after open, the device is removed
  *   FF802_SIM_UNPLUG_ON_WRITE=1   the device is removed during the write
  *   FF802_SIM_WRITE_DELAY_MS=<n>  the write takes n ms
+ *   FF802_SIM_DISABLE_SWITCH=1    a write to ep 0x07 (CC disable command)
+ *                                 turns the device into 2a39:3fcd
  */
 #ifndef FF802_SIM_USB_H
 #define FF802_SIM_USB_H
@@ -27,6 +30,9 @@
 
 ff802_usb_err sim_usb_open(const ff802_auto_paths *p, ff802_usb_backend *be);
 void sim_usb_close(ff802_usb_backend *be);
+
+/* As ff802_usb_comm_allow_detach_claim(): claim with driver detach (disable). */
+void sim_usb_allow_detach_claim(ff802_usb_backend *be);
 
 /*
  * Port reset hook (ff802_port_ops) for ff802_port_switch: no real sleep.

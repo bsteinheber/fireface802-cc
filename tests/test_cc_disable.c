@@ -225,14 +225,6 @@ static void test_enable_untouched(void)
 
 static void test_texts(void)
 {
-    CHECK(ff802_disable_confirm_answer_ok("DISABLE"));
-    CHECK(ff802_disable_confirm_answer_ok("DISABLE\n"));
-    CHECK(ff802_disable_confirm_answer_ok("DISABLE\r\n"));
-    CHECK(!ff802_disable_confirm_answer_ok("disable\n"));
-    CHECK(!ff802_disable_confirm_answer_ok("ENABLE\n"));
-    CHECK(!ff802_disable_confirm_answer_ok("DISABLE now\n"));
-    CHECK(!ff802_disable_confirm_answer_ok(""));
-    CHECK(!ff802_disable_confirm_answer_ok(NULL));
     CHECK(strstr(ff802_disable_status_str(FF802_SW_NOT_FOUND), "class-compliant") != NULL);
     CHECK(strstr(ff802_disable_status_str(FF802_SW_INTERFACE_BUSY), "interface 3") != NULL);
     CHECK(strstr(ff802_disable_status_str(FF802_SW_STALL), "0x07") != NULL);
