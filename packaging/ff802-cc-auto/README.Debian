@@ -83,7 +83,7 @@ Independent of the automation, also for a unit that was switched with
   ff802-cc-auto mixer-init on       turn on  (administrator)
   ff802-cc-auto mixer-init off      turn off (the active local user)
   ff802-cc-auto mixer-init dry-run  find unit, sound card and MIDI port; send nothing
-  ff802-cc-auto mixer-init apply    initialise once by hand (asks for SEND)
+  ff802-cc-auto mixer-init apply    initialise once by hand (no prompt)
 
 The manual run is /usr/bin/ff802-mixer-init (--list shows the 204
 messages); it works for a normal user of the desktop session, takes the
@@ -115,12 +115,13 @@ the stereo pairs, whatever TotalMix FX or the class-compliant mode left
 there (tested on the unit with 0.2.1~dev1, 2026-11-25). Each front input
 9..12 is at 30 % amplitude (about -10.5 dB) on every output (direct
 monitoring without latency), the same mono signal on both channels of each
-pair (Input 9 confirmed on the unit; Input 10..12, entries 169..204, are
-not yet tested on the unit). Nothing else is changed: no Playback 13..30,
-no Outputs 13..30 (AES, ADAT), no line inputs 1..8, no input gain, Inst,
-48 V, mute, pan or stored setups. Nothing is read from the unit,
-so there is no undo: changes made to these 204 values with TotalMix FX
-or OSCMix are overwritten at the next connection.
+pair (all four tested on the unit with 0.3.0~dev1, 2026-12-04). Nothing
+else is changed: no Playback 13..30, no Outputs 13..30 (AES, ADAT), no
+line inputs 1..8, no input gain, Inst, 48 V, mute, pan or stored setups.
+Nothing is read from the unit, so there is no general undo (see "Way
+back to 0.2.1" for the targeted rollback of v5): changes made to these
+204 values with TotalMix FX or OSCMix are overwritten at the next
+connection.
 
 WARNING: 0 dB on the headphone outputs Phones 9-12 can be very loud. Take
 headphones off and turn amplifiers down before connecting the unit, and
@@ -170,21 +171,43 @@ this program sets it:
 
   ff802-input --list                    what can be set; no device access
   ff802-input --inst 10 on              dry run: unit, MIDI port; nothing sent
-  ff802-input --inst 10 on --apply      send exactly this write (asks for SEND)
+  ff802-input --inst 10 on --apply      send exactly this write (no prompt)
   ff802-input --inst 10 off --apply     back to the XLR socket
   ff802-cc-auto input inst 10 on apply  the same through ff802-cc-auto
 
 One register write per call: (input-1) << 8 | 0x09, value 1 (on) or 0
-(off), from OSCMix and the FireWire protocol of the 802; not yet
-confirmed on the unit: check the TS LED after each write. Nothing is read
-back and nothing is stored by the program; the unit keeps the setting
-like its mixer state (to be confirmed: power cycle test). The mixer
-initialisation does not set Inst.
+(off), from OSCMix and the FireWire protocol of the 802; tested on the
+unit (2026-12-04: on for 9..12, off/on for 9 and 12). Check the TS (INST)
+LED after each write: nothing can be read back and nothing is stored by
+the program. The unit keeps Inst over USB reconnects, proprietary <-> CC
+mode changes and a power cut (tested). The mixer initialisation does not
+set Inst. --apply authorises the write; there is no prompt.
+
+Gain, Inst, recording level and direct monitoring are four separate
+things: the gain knob sets the analog level (recording and monitoring),
+Inst selects the socket, the PipeWire source volume scales only the
+recording, the mixer initialisation sets the monitoring at 30 %.
 
 Never set by this package: 48 V phantom power (register ..08; refused,
 also in the send path), the gain of inputs 9..12 (front knobs only; no
 register is known), anything of the line inputs 1..8. According to the
 FireWire protocol the unit switches phantom power off while Inst is on.
+
+Way back to 0.2.1 (mixer v4)
+----------------------------
+
+The unit keeps its mixer values; 0.2.1 does not write the 36 routings of
+Input 10..12 that v5 added. Before the downgrade, with the unit in CC
+mode and this package still installed:
+
+  ff802-mixer-init --rollback-v5 --list      the 36 values (no device access)
+  ff802-mixer-init --rollback-v5 --dry-run   unit and MIDI port; nothing sent
+  ff802-mixer-init --rollback-v5 --apply     Input 10..12 -> Output 1..12 off
+
+Exactly these 36 registers with 0x0000 (checksum 0xCDDC2EE5), once; not
+Input 9, not the playback matrix, not Inst or 48 V. Then install 0.2.1;
+with the automatic initialisation on, the next connection sets v4 (168).
+Inst stays as set; switch it off before with ff802-input if wanted.
 
 Automatic and manual switching
 ------------------------------

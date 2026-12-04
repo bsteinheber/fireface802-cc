@@ -1,3 +1,14 @@
+ff802-ucm-profile (0.4.0) unstable; urgency=medium
+
+  * Release v0.6.0 of fireface802-cc. Same files as the development build
+    0.4.0~dev1, which passed the hardware test on the unit (2026-12-03/04):
+    four mono sources Analog Input 9..12 on capture channels 8..11
+    (AUX8..AUX11), Analog Input 9 preferred; the six stereo outputs, their
+    names, channels and priorities unchanged; "Analog Input 1/2" removed
+    (line inputs 1..8 in the Pro Audio profile).
+
+ -- Bernhard Steinheber <bernhard@steinheber.info>  Fri, 04 Dec 2026 18:00:00 +0100
+
 ff802-ucm-profile (0.4.0~dev1) UNRELEASED; urgency=medium
 
   * Development build, not released; for the hardware test.

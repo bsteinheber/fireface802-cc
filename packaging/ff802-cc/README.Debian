@@ -19,9 +19,18 @@ Manual USB mode switch for the original RME Fireface 802 (not the 802 FS).
                           ALSA card disappears), waits for 2a39:3fcd
   ff802-detect            lists the unit and its mode (never opens it)
 
-Every switch shows the target and the bytes and needs the typed word
-ENABLE or DISABLE on an interactive terminal. Nothing is ever retried.
-Both directions were tested on the device on 2026-11-19.
+Every switch shows the target and the bytes and checks the same device
+again right before the one transfer. Since 0.6.0 there is no typed
+confirmation (ENABLE/DISABLE) and no terminal is needed: the command
+itself authorises the write. Nothing is ever retried. Both directions
+were tested on the device on 2026-11-19 and 2026-12-04 (with the
+confirmation of 0.5.0); the version without it is still to be tested on
+the unit.
+
+Exit status: 0 done, 1 no unit or several, 2 usage error, 3 precondition
+not met (nothing sent), 4 transfer failed, 5 not sent (final re-check
+failed or writes disabled in this build), 6 sent but the new mode was not
+detected.
 
 Safety and preconditions
 ------------------------
@@ -45,15 +54,15 @@ Versions
 --------
 
   ff802-cc --version       (example)
-  ff802-cc 0.5.0 (git <revision>, Release, USB writes enabled)
+  ff802-cc 0.6.0 (git <revision>, Release, USB writes enabled)
 
-- Project version (0.5.0): version of the fireface802-cc sources, set in
+- Project version (0.6.0): version of the fireface802-cc sources, set in
   CMakeLists.txt; shown by --version of all programs.
 - Git revision (12 hex digits): the commit the programs were built from,
   determined by CMake at configure time.
-- Package version (changelog of this package, 0.5.0 here): version
+- Package version (changelog of this package, 0.6.0 here): version
   of the Debian package ff802-cc. It may differ from the project version,
-  e.g. 0.5.0-2 for a package-only change, or 0.5.1 built for an upgrade
+  e.g. 0.6.0-2 for a package-only change, or 0.6.1 built for an upgrade
   test.
 - /usr/share/doc/ff802-cc/BUILDINFO: commit, build type, compiler, CMake
   and libusb versions and SOURCE_DATE_EPOCH of the build. The package is

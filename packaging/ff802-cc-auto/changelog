@@ -1,3 +1,29 @@
+ff802-cc-auto (0.3.0) unstable; urgency=medium
+
+  * Release v0.6.0 of fireface802-cc. Same function as the development
+    build 0.3.0~dev1, which passed the hardware test on the unit
+    (2026-12-03/04), plus the changes below.
+  * Tested on the unit with 0.3.0~dev1: mixer initialisation v5 (204
+    registers, 0xCB67AE61, base v4 0xC43D2879) twice after reconnect,
+    software mode switch and power cut; direct monitoring of inputs 9..12;
+    ff802-input Inst on for all four inputs, off/on for 9 and 12; Inst kept
+    over reconnect, proprietary <-> CC mode and a power cut; no Inst or
+    48 V register written by the initialisation.
+  * ff802-mixer-init --apply, ff802-cc-auto mixer-init apply and
+    ff802-input --inst ... --apply no longer ask for SEND and no longer
+    need a terminal: --apply (or "apply") authorises the write. Without
+    --apply still only a dry run. Exit 3 no longer occurs for a declined
+    confirmation.
+  * New: ff802-mixer-init --rollback-v5 --list|--dry-run|--apply: switches
+    off exactly the 36 routings that v5 added (Input 10..12 -> Output
+    1..12, 0x0000; list checksum 0xCDDC2EE5) for the way back to 0.2.1
+    (v4), which does not write them. The send path accepts a caller list
+    only with Inst writes or entries of this checked list.
+  * tools/hw-test/ff802-inputs-check.sh udev: read-only diagnosis if a
+    connection is not initialised (udev properties, rule, units, journal).
+
+ -- Bernhard Steinheber <bernhard@steinheber.info>  Fri, 04 Dec 2026 18:00:00 +0100
+
 ff802-cc-auto (0.3.0~dev1) UNRELEASED; urgency=medium
 
   * Development build, not released; for the hardware test of the front
