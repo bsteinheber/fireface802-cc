@@ -222,6 +222,44 @@ static void test_inputs_9_to_12(void)
     CHECK_EQ_U32(ff802_mixer_input_addr(12, 12), 0x42CBu);
 }
 
+/*
+ * The rollback list of v5: exactly the 36 routings of entries 169..204
+ * (same addresses, inputs, outputs, order) with 0x0000, nothing else.
+ */
+static void test_rollback_v5(void)
+{
+    const ff802_mixer_entry *z = ff802_mixer_rollback_v5_table();
+    char buf[64];
+    CHECK(ff802_mixer_rollback_v5_verify() == 0);
+    CHECK_EQ_U32(FF802_MIXER_ROLLBACK_V5_COUNT, 36u);
+    CHECK_EQ_U32(ff802_mixer_rollback_v5_checksum(), FF802_MIXER_ROLLBACK_V5_CHECKSUM);
+    CHECK_EQ_U32(FF802_MIXER_ROLLBACK_V5_CHECKSUM, 0xCDDC2EE5u);
+    static uint16_t pairs[36][2];
+    for (unsigned i = 0; i < 36u; i++) {
+        pairs[i][0] = EXPECTED[168u + i][0];          /* the v5 addresses (literals) */
+        pairs[i][1] = 0x0000;
+        CHECK_EQ_U32(z[i].addr, EXPECTED[168u + i][0]);
+        CHECK_EQ_U32(z[i].value, 0x0000u);
+        CHECK(z[i].kind == FF802_MIXER_INPUT_OFF);
+        CHECK_EQ_U32(z[i].source, 10u + i / 12u);
+        CHECK_EQ_U32(z[i].channel, i % 12u + 1u);
+        CHECK(ff802_mixer_rollback_v5_contains(z[i].addr, 0x0000));
+        CHECK(!ff802_mixer_rollback_v5_contains(z[i].addr, 0x2666));
+    }
+    CHECK_EQ_U32(fnv_pairs((const uint16_t (*)[2])pairs, 36u), 0xCDDC2EE5u);
+    /* nothing of Input 9, the playback matrix, the volumes, Inst or 48 V */
+    const ff802_mixer_entry *t = ff802_mixer_init_table();
+    for (unsigned i = 0; i < 168u; i++)
+        CHECK(!ff802_mixer_rollback_v5_contains(t[i].addr, 0x0000));
+    CHECK(!ff802_mixer_rollback_v5_contains(0x4008, 0x0000));
+    CHECK(!ff802_mixer_rollback_v5_contains(0x0909, 0x0000));
+    CHECK(!ff802_mixer_rollback_v5_contains(0x0908, 0x0000));
+    ff802_mixer_entry_label(&z[0], buf, sizeof buf);
+    CHECK(strcmp(buf, "Input 10 -> Analog 1, off") == 0);
+    ff802_mixer_entry_label(&z[35], buf, sizeof buf);
+    CHECK(strcmp(buf, "Input 12 -> Phones 12, off") == 0);
+}
+
 /* Entries 1..168 are exactly the v4 list (tested on the unit, 0.2.1). */
 static void test_v4_unchanged(void)
 {
@@ -582,6 +620,7 @@ int main(void)
     test_v2_unchanged();
     test_v3_unchanged();
     test_v4_unchanged();
+    test_rollback_v5();
     test_inputs_9_to_12();
     test_playback_matrix();
     test_input9();

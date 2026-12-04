@@ -356,6 +356,48 @@ ok "--apply in a build without writes: refused, nothing connected" \
     '[ "$rc" = 3 ] && [ "$(connects)" = 0 ] && ! grep -q "Type SEND" "$T/out.txt" &&
      grep -q "^result: disabled-build" "$T/out.txt"'
 
+# --- rollback of v5 (--rollback-v5): the 36 routings of entries 169..204 off ------
+enc() { # independent shell encoder of one register write (odd parity, 5 x 7 bits)
+    awk -v a="$(($1))" -v v="$(($2))" 'BEGIN { w = a * 65536 + v; n = 0; x = w
+        while (x > 0) { n += x % 2; x = int(x / 2) }
+        if (n % 2 == 0) w += 2147483648
+        s = "F0 00 20 0D 10 00"
+        for (i = 0; i < 5; i++) s = s sprintf(" %02X", int(w / (2 ^ (7 * i))) % 128)
+        print s " F7" }'
+}
+RB_EXPECTED=$(for n in 10 11 12; do k=1; while [ $k -le 12 ]; do
+    enc "$(( 0x4000 | ((k - 1) << 6) | (n - 1) ))" 0; k=$((k + 1)); done; done)
+ok "independent encoder: Input 10 -> Analog 1 at 0x2666 equals message 169 of the table" \
+    '[ "$(enc 0x4009 0x2666)" = "$(printf "%s\n" "$EXPECTED" | sed -n 169p)" ]'
+reset 20
+rc=$(mi "" --rollback-v5 --list)
+ok "--rollback-v5 --list: 36 messages, Input 10..12 -> Output 1..12 off, no device access" \
+    '[ "$rc" = 0 ] && [ ! -e "$MIDI" ] &&
+     grep -qx "rollback of ff802-mixer-init-v5 to ff802-mixer-init-v4: 36 entries, checksum 0xCDDC2EE5" "$T/out.txt" &&
+     [ "$(grep -cE "^ +[0-9]+  0x" "$T/out.txt")" = 36 ] &&
+     [ "$(grep -E "^ +[0-9]+  0x" "$T/out.txt" | sed "s/.*\(F0 .*F7\)$/\1/")" = "$RB_EXPECTED" ] &&
+     grep -q "^   1  0x4009 = 0x0000  Input 10 -> Analog 1, off " "$T/out.txt" &&
+     grep -q "^  36  0x42CB = 0x0000  Input 12 -> Phones 12, off " "$T/out.txt"'
+reset 20
+rc=$(mi "" --rollback-v5 --dry-run)
+ok "--rollback-v5 --dry-run: unit and port found, nothing connected or sent" \
+    '[ "$rc" = 0 ] && [ "$(connects)" = 0 ] && [ "$(sysex)" = 0 ] && grep -q "^result: dry-run (0 of 36 registers)" "$T/out.txt"'
+reset 20
+rc=$(mi "" --rollback-v5 --apply)
+ok "--rollback-v5 --apply without a terminal: exactly the 36 messages once (no second pass), exit 0" \
+    '[ "$rc" = 0 ] && [ "$(connects)" = 1 ] && [ "$(sysex)" = 36 ] && [ "$(sent_list)" = "$RB_EXPECTED" ] &&
+     grep -q "^result: done (36 of 36 registers)" "$T/out.txt" && ! grep -q "pass 2" "$T/out.txt" &&
+     ! grep -q "^mixer: set 0x4008\|^mixer: set 0x0" "$T/out.txt"'
+reset 20
+rc=$(FF802_SIM_MIXER_WRITE=0 mi "" --rollback-v5 --apply)
+ok "--rollback-v5 --apply in a build without writes: refused, nothing sent" '[ "$rc" = 3 ] && [ "$(sysex)" = 0 ]'
+for a in "--rollback-v5" "--rollback-v5 --rollback-v5 --list" "--rollback-v5 --list --connection x"; do
+    reset 20
+    # shellcheck disable=SC2086
+    rc=$(mi "" $a)
+    ok "arguments '$a': usage error, nothing opened" '[ "$rc" = 2 ] && [ ! -e "$MIDI" ]'
+done
+
 # --- failures -------------------------------------------------------------------------
 reset 20
 rc=$(FF802_SIM_SEQ_SEND_ERR_AT=13 mi SEND --apply)

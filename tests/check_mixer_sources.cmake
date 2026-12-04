@@ -8,7 +8,8 @@
 #    the hardware tests tools/hw-test/ff802_mixer_b2.c, _b3.c, _b4.c, _d1.c, _d3.c, _e1.c (their
 #    fixed messages).
 # 3. ff802_rme_sysex_reg() is called only by src/mixer_run.c and, to show
-#    the one message before sending, tools/ff802_input.c (defined in
+#    the messages before sending, tools/ff802_input.c and
+#    tools/ff802_mixer_init.c (--rollback-v5 --list) (defined in
 #    src/mixer_init.c).
 # 4. The mixer register range 0x4000.. (matrix) and the output volume
 #    registers appear as literals only in src/mixer_init.c and the
@@ -50,7 +51,7 @@ only_in("0x00, 0x20, 0x0D"
         "${SOURCE_DIR}/src/cc_mode.c;${SOURCE_DIR}/src/mixer_init.c;${SOURCE_DIR}/tools/hw-test/ff802_mixer_b2.c;${SOURCE_DIR}/tools/hw-test/ff802_mixer_b3.c;${SOURCE_DIR}/tools/hw-test/ff802_mixer_b4.c;${SOURCE_DIR}/tools/hw-test/ff802_mixer_d1.c;${SOURCE_DIR}/tools/hw-test/ff802_mixer_d3.c;${SOURCE_DIR}/tools/hw-test/ff802_mixer_e1.c"
         "RME SysEx header")
 only_in("ff802_rme_sysex_reg\\("
-        "${SOURCE_DIR}/src/mixer_init.c;${SOURCE_DIR}/src/mixer_run.c;${SOURCE_DIR}/include/ff802/mixer_init.h;${SOURCE_DIR}/tools/ff802_input.c"
+        "${SOURCE_DIR}/src/mixer_init.c;${SOURCE_DIR}/src/mixer_run.c;${SOURCE_DIR}/include/ff802/mixer_init.h;${SOURCE_DIR}/tools/ff802_input.c;${SOURCE_DIR}/tools/ff802_mixer_init.c"
         "SysEx register write")
 only_in("FF802_INPUT_PARAM_48V"
         "${SOURCE_DIR}/src/input_ctl.c;${SOURCE_DIR}/include/ff802/input_ctl.h;${SOURCE_DIR}/tools/ff802_input.c"

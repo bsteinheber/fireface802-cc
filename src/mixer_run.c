@@ -266,14 +266,18 @@ ff802_mixer_outcome ff802_mixer_run(const char *sysfs_root,
         o.poll_ms = FF802_MIXER_POLL_MS;
 
     if (o.list != NULL) {
-        /* a caller's list (ff802-input): checked by the caller, logged here */
+        /* a caller's list (ff802-input, ff802-mixer-init --rollback-v5) */
         if (o.count == 0 || o.count > FF802_MIXER_INIT_COUNT)
             return finish(res, FF802_MIXER_REFUSED, "invalid register list; nothing sent");
-        /* only the input stage writes of input_ctl.h (Inst 9..12, 0/1), never 48 V */
+        /* only the input stage writes of input_ctl.h (Inst 9..12, 0/1, never
+         * 48 V) or entries of the checked v5 rollback list */
+        if (ff802_mixer_rollback_v5_verify() != 0)
+            return finish(res, FF802_MIXER_REFUSED, "rollback list check failed; nothing sent");
         for (unsigned i = 0; i < o.count; i++)
-            if (!ff802_input_write_allowed(o.list[i].addr, o.list[i].value))
+            if (!ff802_input_write_allowed(o.list[i].addr, o.list[i].value) &&
+                !ff802_mixer_rollback_v5_contains(o.list[i].addr, o.list[i].value))
                 return finish(res, FF802_MIXER_REFUSED, "register 0x%04X = 0x%04X is not an "
-                              "allowed input setting; nothing sent",
+                              "allowed caller write; nothing sent",
                               (unsigned)o.list[i].addr, (unsigned)o.list[i].value);
         logf_(log, "mixer: %u register write(s) given by the caller.", o.count);
     } else {

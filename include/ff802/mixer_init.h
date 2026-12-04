@@ -92,6 +92,7 @@ extern "C" {
 #define FF802_MIXER_INPUT_EXTRA_COUNT 36u  /* v5: Input 10..12 -> Output 1..12 */
 #define FF802_MIXER_INPUT_FIRST_EXTRA 10u  /* first input of the v5 part */
 #define FF802_MIXER_INIT_COUNT  204u   /* v4 (168) + 36 input routings */
+#define FF802_MIXER_ROLLBACK_V5_COUNT 36u  /* the v5 part (169..204), off */
 #define FF802_MIXER_SYSEX_SIZE   12u
 
 #define FF802_MIXER_ROUTE_0DB    0x9000u   /* mixer gain 1.0 */
@@ -111,6 +112,8 @@ extern "C" {
 #define FF802_MIXER_INIT_V4_CHECKSUM 0xC43D2879u
 #define FF802_MIXER_INIT_V3_CHECKSUM 0xEC858A44u
 #define FF802_MIXER_INIT_V2_CHECKSUM 0xC97A359Cu
+/* FNV-1a of the rollback list of v5 (36 entries, value 0x0000) */
+#define FF802_MIXER_ROLLBACK_V5_CHECKSUM 0xCDDC2EE5u
 
 /*
  * Name of this register list for logs and mixer-result. Changes whenever
@@ -133,8 +136,10 @@ typedef enum ff802_mixer_kind {
     FF802_MIXER_OUTPUT_VOLUME,    /* Hardware Output k volume */
     FF802_MIXER_CROSS_OFF,        /* Playback source -> Output channel, off */
     FF802_MIXER_INPUT_ROUTE,      /* hardware input source -> Output channel */
-    FF802_MIXER_INPUT_INST        /* front input source: Inst (TS jack), value 0/1;
+    FF802_MIXER_INPUT_INST,       /* front input source: Inst (TS jack), value 0/1;
                                      never in the table, only ff802-input */
+    FF802_MIXER_INPUT_OFF         /* hardware input source -> Output channel, off:
+                                     only the v5 rollback list */
 } ff802_mixer_kind;
 
 typedef struct ff802_mixer_entry {
@@ -147,6 +152,20 @@ typedef struct ff802_mixer_entry {
 
 /* The FF802_MIXER_INIT_COUNT entries, in send order. */
 const ff802_mixer_entry *ff802_mixer_init_table(void);
+
+/*
+ * Rollback of v5 to the v4 state of the inputs: the 36 routings Input
+ * 10..12 -> Output 1..12 of entries 169..204, each with 0x0000 (off), in
+ * the same order. ff802_mixer_rollback_v5_verify(): 0 if the list matches
+ * its checksum and, entry by entry, the v5 part of the table (address,
+ * input, output) with value 0x0000. _contains(): 1 if (addr, value) is one
+ * of its entries (the send path accepts only such caller lists, or the
+ * Inst writes of input_ctl.h).
+ */
+const ff802_mixer_entry *ff802_mixer_rollback_v5_table(void);
+uint32_t ff802_mixer_rollback_v5_checksum(void);
+int ff802_mixer_rollback_v5_verify(void);
+int ff802_mixer_rollback_v5_contains(uint16_t addr, uint16_t value);
 
 /* Checksum of the table as compiled in (see FF802_MIXER_INIT_CHECKSUM). */
 uint32_t ff802_mixer_init_checksum(void);

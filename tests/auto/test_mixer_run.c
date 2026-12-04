@@ -486,7 +486,7 @@ static void test_caller_list(void)
         o.count = 1;
         CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_REFUSED);
         CHECK(m.n_open == 0 && m.n_sent == 0);
-        CHECK(strstr(r.detail, "not an allowed input setting") != NULL);
+        CHECK(strstr(r.detail, "not an allowed caller write") != NULL);
     }
     /* an allowed write followed by a forbidden one: the whole list is refused */
     const ff802_mixer_entry mixed[] = { e, bad[0] };
@@ -496,6 +496,32 @@ static void test_caller_list(void)
     o.count = 2;
     CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_REFUSED);
     CHECK(m.n_open == 0 && m.n_sent == 0);
+    /* the v5 rollback list: allowed, exactly its 36 values once (one pass) */
+    fake_midi_init(&m, 1, 20);
+    f = fake_midi_factory(&m);
+    o.list = ff802_mixer_rollback_v5_table();
+    o.count = FF802_MIXER_ROLLBACK_V5_COUNT;
+    o.passes = 1;
+    CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_DONE);
+    CHECK(m.n_sent == 36 && r.written == 36 && m.n_connect == 1);
+    for (unsigned i = 0; i < 36u; i++) {
+        uint8_t off[FF802_MIXER_SYSEX_SIZE];
+        CHECK(ff802_rme_sysex_reg(ff802_mixer_init_table()[168u + i].addr, 0x0000, off) == FF802_OK);
+        CHECK_BYTES(m.sent[i], off, FF802_MIXER_SYSEX_SIZE);
+    }
+    /* a rollback address with another value, or Input 9 off: refused */
+    const ff802_mixer_entry bad2[] = {
+        { 0x4009, 0x2666, 1, FF802_MIXER_INPUT_OFF, 10 },
+        { 0x4008, 0x0000, 1, FF802_MIXER_INPUT_OFF, 9 },
+    };
+    for (unsigned b = 0; b < 2u; b++) {
+        fake_midi_init(&m, 1, 20);
+        f = fake_midi_factory(&m);
+        o.list = &bad2[b];
+        o.count = 1;
+        CHECK(ff802_mixer_run(fx.paths.sysfs_root, &d, &f, &o, NULL, &r) == FF802_MIXER_REFUSED);
+        CHECK(m.n_open == 0 && m.n_sent == 0);
+    }
     /* empty list: refused */
     o.list = &e;
     o.count = 0;

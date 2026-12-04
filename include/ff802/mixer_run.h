@@ -76,7 +76,9 @@ typedef struct ff802_mixer_options {
     void    *confirm_user;
     /* NULL: the initialisation table (checked, all FF802_MIXER_INIT_COUNT
      * entries). Otherwise exactly these count entries (1..INIT_COUNT), as
-     * checked by the caller (ff802-input: one Inst/Hi-Z write). */
+     * checked by the caller and again by ff802_mixer_run: only Inst writes
+     * (ff802-input) or entries of the v5 rollback list (ff802-mixer-init
+     * --rollback-v5); anything else is refused before the sequencer opens. */
     const ff802_mixer_entry *list;
     unsigned count;
 } ff802_mixer_options;

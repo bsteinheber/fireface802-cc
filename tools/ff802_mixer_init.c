@@ -61,6 +61,8 @@ static void usage(FILE *out)
         "Usage: ff802-mixer-init --list\n"
         "       ff802-mixer-init --dry-run [--connection <kernel name>]\n"
         "       ff802-mixer-init --apply   [--connection <kernel name>]\n"
+        "       ff802-mixer-init --rollback-v5 --list | --dry-run | --apply\n"
+        "                        [--connection <kernel name>]\n"
         "       ff802-mixer-init --help | --version\n"
         "\n"
         "Sets the internal mixer of an original RME Fireface 802 in\n"
@@ -80,10 +82,43 @@ static void usage(FILE *out)
         "  --dry-run  find the unit, its sound card and MIDI port; send nothing\n"
         "  --apply    the same, then send the 204 messages\n"
         "\n"
+        "  --rollback-v5  instead: switch off exactly the 36 routings that v5\n"
+        "             added (Input 10..12 -> Output 1..12, 0x0000), for the way\n"
+        "             back to v4 (ff802-cc-auto 0.2.1); nothing else (not Input 9,\n"
+        "             not the playback matrix, not Inst or 48 V); one pass\n"
+        "\n"
         "WARNING: 0 dB on the headphone outputs Phones 9-12 can be very loud.\n"
         "\n"
         "Exit status: 0 ok, 2 usage, 3 nothing sent (no unit, port or check\n"
         "failed, writes not compiled in), 4 stopped while sending.\n");
+}
+
+static void print_msg(unsigned no, unsigned count, const ff802_mixer_entry *e)
+{
+    uint8_t m[FF802_MIXER_SYSEX_SIZE];
+    char label[64], hex[64];
+    size_t o = 0;
+    ff802_mixer_entry_label(e, label, sizeof label);
+    if (ff802_rme_sysex_reg(e->addr, e->value, m) != FF802_OK)
+        return;
+    for (unsigned j = 0; j < FF802_MIXER_SYSEX_SIZE; j++)
+        o += (size_t)snprintf(hex + o, sizeof hex - o, j ? " %02X" : "%02X", m[j]);
+    (void)count;
+    printf("  %2u  0x%04X = 0x%04X  %-34s %s\n", no, (unsigned)e->addr, (unsigned)e->value,
+           label, hex);
+}
+
+static void list_rollback(void)
+{
+    const ff802_mixer_entry *z = ff802_mixer_rollback_v5_table();
+    printf("rollback of %s to %s: %u entries, checksum 0x%08X\n", FF802_MIXER_INIT_ID,
+           FF802_MIXER_INIT_V4_ID, FF802_MIXER_ROLLBACK_V5_COUNT,
+           (unsigned)ff802_mixer_rollback_v5_checksum());
+    printf("%u messages, in this order (the routings of entries %u..%u, off):\n",
+           FF802_MIXER_ROLLBACK_V5_COUNT, FF802_MIXER_INIT_V4_COUNT + 1u,
+           FF802_MIXER_INIT_COUNT);
+    for (unsigned i = 0; i < FF802_MIXER_ROLLBACK_V5_COUNT; i++)
+        print_msg(i + 1u, FF802_MIXER_ROLLBACK_V5_COUNT, &z[i]);
 }
 
 static void list_messages(void)
@@ -112,6 +147,16 @@ static void list_messages(void)
     }
 }
 
+static int announce_rollback(void *user, const ff802_mixer_result *found)
+{
+    (void)user;
+    printf("Sending the %u rollback messages above to MIDI port %d:%d '%s' (card %d).\n",
+           FF802_MIXER_ROLLBACK_V5_COUNT, found->client, found->port, found->port_name,
+           found->card);
+    fflush(stdout);
+    return 1;
+}
+
 /* Shown right before sending (ff802_mixer_options.confirm); no user input. */
 static int announce(void *user, const ff802_mixer_result *found)
 {
@@ -126,6 +171,7 @@ static int announce(void *user, const ff802_mixer_result *found)
 int main(int argc, char **argv)
 {
     const char *mode = NULL, *conn = NULL;
+    int rollback = 0;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -144,6 +190,8 @@ int main(int argc, char **argv)
             mode = argv[i] + 2;
         } else if (strcmp(argv[i], "--connection") == 0 && conn == NULL && i + 1 < argc) {
             conn = argv[++i];
+        } else if (strcmp(argv[i], "--rollback-v5") == 0 && !rollback) {
+            rollback = 1;
         } else {
             usage(stderr);
             return EXIT_USAGE;
@@ -153,12 +201,15 @@ int main(int argc, char **argv)
         usage(stderr);
         return EXIT_USAGE;
     }
-    if (ff802_mixer_init_verify() != 0) {
+    if (ff802_mixer_init_verify() != 0 || ff802_mixer_rollback_v5_verify() != 0) {
         printf("refused: register table check failed\n");
         return EXIT_NOT_SENT;
     }
     if (strcmp(mode, "list") == 0) {
-        list_messages();
+        if (rollback)
+            list_rollback();
+        else
+            list_messages();
         return EXIT_OK;
     }
     int apply = strcmp(mode, "apply") == 0;
@@ -179,11 +230,21 @@ int main(int argc, char **argv)
     ff802_mixer_default_options(&o);
 #endif
     o.dry_run = !apply;
-    o.confirm = apply ? announce : NULL;
+    o.confirm = apply ? (rollback ? announce_rollback : announce) : NULL;
+    const unsigned total = rollback ? FF802_MIXER_ROLLBACK_V5_COUNT : FF802_MIXER_INIT_COUNT;
+    if (rollback) {
+        o.list = ff802_mixer_rollback_v5_table();
+        o.count = FF802_MIXER_ROLLBACK_V5_COUNT;
+        o.passes = 1;
+    }
 
-    printf("ff802-mixer-init %s: %s\n", FF802_VERSION, apply ? "apply" : "dry run");
+    printf("ff802-mixer-init %s: %s%s\n", FF802_VERSION, rollback ? "rollback-v5 " : "",
+           apply ? "apply" : "dry run");
     printf("mixer writes in this program: %s\n", f.write_enabled ? "compiled in" : "NOT compiled in");
-    list_messages();
+    if (rollback)
+        list_rollback();
+    else
+        list_messages();
 
     ff802_sysfs_dev d;
     unsigned n = 0;
@@ -211,7 +272,7 @@ int main(int argc, char **argv)
     if (lock >= 0)
         ff802_auto_unlock(lock);
     printf("result: %s (%u of %u registers): %s\n", ff802_mixer_outcome_str(out),
-           res.written, FF802_MIXER_INIT_COUNT, res.detail);
+           res.written, total, res.detail);
     switch (out) {
     case FF802_MIXER_DONE:
     case FF802_MIXER_DRY_RUN:

@@ -7,6 +7,7 @@
 #define V(k, a) { a, FF802_MIXER_OUTVOL_0DB, k, FF802_MIXER_OUTPUT_VOLUME, 0 }
 #define I(k, a) { a, FF802_MIXER_INPUT9_LEVEL, k, FF802_MIXER_INPUT_ROUTE, FF802_MIXER_INPUT9 }
 #define N(n, k, a) { a, FF802_MIXER_INPUT_LEVEL, k, FF802_MIXER_INPUT_ROUTE, n }
+#define Z(n, k, a) { a, FF802_MIXER_ROUTE_OFF, k, FF802_MIXER_INPUT_OFF, n }
 
 /*
  * The complete list, written out: no address is computed at run time.
@@ -77,6 +78,32 @@ static const ff802_mixer_entry TABLE[FF802_MIXER_INIT_COUNT] = {
     N(12, 9, 0x420B), N(12, 10, 0x424B), N(12, 11, 0x428B), N(12, 12, 0x42CB),
 };
 
+/*
+ * Rollback of v5 (ff802-mixer-init --rollback-v5): exactly the 36 routings
+ * that v5 added (entries 169..204), switched off with the value tested as
+ * "off" on the unit (0x0000, D1-D3). Nothing else: not Input 9, not the
+ * playback matrix, not Inst or 48 V. Written out like the table.
+ */
+static const ff802_mixer_entry ROLLBACK_V5[FF802_MIXER_ROLLBACK_V5_COUNT] = {
+    /* Input 10 -> Output 1..12 off */
+    Z(10, 1, 0x4009), Z(10, 2, 0x4049), Z(10, 3, 0x4089), Z(10, 4, 0x40C9),
+    Z(10, 5, 0x4109), Z(10, 6, 0x4149), Z(10, 7, 0x4189), Z(10, 8, 0x41C9),
+    Z(10, 9, 0x4209), Z(10, 10, 0x4249), Z(10, 11, 0x4289), Z(10, 12, 0x42C9),
+    /* Input 11 -> Output 1..12 off */
+    Z(11, 1, 0x400A), Z(11, 2, 0x404A), Z(11, 3, 0x408A), Z(11, 4, 0x40CA),
+    Z(11, 5, 0x410A), Z(11, 6, 0x414A), Z(11, 7, 0x418A), Z(11, 8, 0x41CA),
+    Z(11, 9, 0x420A), Z(11, 10, 0x424A), Z(11, 11, 0x428A), Z(11, 12, 0x42CA),
+    /* Input 12 -> Output 1..12 off */
+    Z(12, 1, 0x400B), Z(12, 2, 0x404B), Z(12, 3, 0x408B), Z(12, 4, 0x40CB),
+    Z(12, 5, 0x410B), Z(12, 6, 0x414B), Z(12, 7, 0x418B), Z(12, 8, 0x41CB),
+    Z(12, 9, 0x420B), Z(12, 10, 0x424B), Z(12, 11, 0x428B), Z(12, 12, 0x42CB),
+};
+
+const ff802_mixer_entry *ff802_mixer_rollback_v5_table(void)
+{
+    return ROLLBACK_V5;
+}
+
 const ff802_mixer_entry *ff802_mixer_init_table(void)
 {
     return TABLE;
@@ -96,6 +123,45 @@ static uint32_t fnv(size_t n)
         }
     }
     return h;
+}
+
+uint32_t ff802_mixer_rollback_v5_checksum(void)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < FF802_MIXER_ROLLBACK_V5_COUNT; i++) {
+        const uint8_t b[4] = {
+            (uint8_t)(ROLLBACK_V5[i].addr & 0xFFu), (uint8_t)(ROLLBACK_V5[i].addr >> 8),
+            (uint8_t)(ROLLBACK_V5[i].value & 0xFFu), (uint8_t)(ROLLBACK_V5[i].value >> 8)
+        };
+        for (unsigned j = 0; j < 4u; j++) {
+            h ^= b[j];
+            h *= 16777619u;
+        }
+    }
+    return h;
+}
+
+int ff802_mixer_rollback_v5_verify(void)
+{
+    if (ff802_mixer_rollback_v5_checksum() != FF802_MIXER_ROLLBACK_V5_CHECKSUM ||
+        ff802_mixer_init_verify() != 0)
+        return -1;
+    for (unsigned i = 0; i < FF802_MIXER_ROLLBACK_V5_COUNT; i++) {
+        const ff802_mixer_entry *v5 = &TABLE[FF802_MIXER_INIT_V4_COUNT + i];
+        const ff802_mixer_entry *z = &ROLLBACK_V5[i];
+        if (z->kind != FF802_MIXER_INPUT_OFF || z->value != FF802_MIXER_ROUTE_OFF ||
+            z->addr != v5->addr || z->channel != v5->channel || z->source != v5->source)
+            return -1;
+    }
+    return 0;
+}
+
+int ff802_mixer_rollback_v5_contains(uint16_t addr, uint16_t value)
+{
+    for (unsigned i = 0; i < FF802_MIXER_ROLLBACK_V5_COUNT; i++)
+        if (ROLLBACK_V5[i].addr == addr && ROLLBACK_V5[i].value == value)
+            return 1;
+    return 0;
 }
 
 uint32_t ff802_mixer_init_checksum(void)
@@ -256,6 +322,9 @@ void ff802_mixer_entry_label(const ff802_mixer_entry *e, char *buf, size_t size)
                  ff802_mixer_output_name(e->channel));
     else if (e->kind == FF802_MIXER_INPUT_ROUTE)
         snprintf(buf, size, "Input %u -> %s, 30 %%", (unsigned)e->source,
+                 ff802_mixer_output_name(e->channel));
+    else if (e->kind == FF802_MIXER_INPUT_OFF)
+        snprintf(buf, size, "Input %u -> %s, off", (unsigned)e->source,
                  ff802_mixer_output_name(e->channel));
     else if (e->kind == FF802_MIXER_INPUT_INST)
         snprintf(buf, size, "Input %u Inst (TS jack), %s", (unsigned)e->source,
